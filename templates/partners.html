@@ -1,0 +1,21 @@
+{% extends "_base.html" %}
+{% block title %}Partners — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Our Partners</h2>
+<div class="card-grid">{% for p in partners %}<div class="glass-panel card" style="text-align:center"><img src="{{ p.logo_url }}" alt="{{ p.name }}" style="max-width:100%;max-height:80px;object-fit:contain;margin-bottom:10px"><h4>{{ p.name }}</h4><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.url }}</a></div>{% else %}<p class="form-note">No partners yet — be the first to apply below.</p>{% endfor %}</div>
+<section class="glass-panel form-panel" style="max-width:700px"><h3>Become a Partner</h3><form id="pf">
+ <div class="field"><label>Photo of the site owner</label><div class="photo-upload"><img id="p-prev" class="photo-upload__preview" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><input type="file" id="p-photo" accept="image/*"></div></div>
+ <div class="form-grid"><div class="field"><label for="p-name">Full name</label><input id="p-name" required></div><div class="field"><label for="p-site">Site / company name</label><input id="p-site" required></div></div>
+ <div class="field"><label for="p-url">Main site URL</label><input id="p-url" type="url" required></div><div class="field"><label for="p-logo">Logo URL</label><input id="p-logo" type="url" required></div>
+ <div class="form-grid"><div class="field"><label for="p-pe">Personal email</label><input id="p-pe" type="email" required></div><div class="field"><label for="p-we">Work / company email</label><input id="p-we" type="email"></div></div>
+ <div class="form-grid"><div class="field"><label for="p-pp">Personal phone</label><input id="p-pp"></div><div class="field"><label for="p-wp">Work phone</label><input id="p-wp"></div></div>
+ <div class="form-grid"><div class="field"><label for="p-country">Country</label><input id="p-country" required></div><div class="field"><label for="p-type">Site type</label><input id="p-type" placeholder="PHP, Python/Flask, static…" required></div></div>
+ <div class="form-grid"><div class="field"><label for="p-host">Server / hosting provider</label><input id="p-host" required></div><div class="field"><label for="p-db">Database hosting (if not static)</label><input id="p-db"></div></div>
+ <div class="field"><label><input type="checkbox" id="p-wp-site"> This is a WordPress site</label></div><div class="form-error" id="p-err"></div><button class="btn btn--primary" type="submit">Submit Application</button></form></section>
+{% endblock %}
+{% block extra_scripts %}<script>
+let ph=null;const $=i=>document.getElementById(i),v=i=>$(i).value.trim();
+$('p-photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ph=r.result;$('p-prev').src=r.result};r.readAsDataURL(f)};
+$('pf').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/partner-applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({full_name:v('p-name'),site_name:v('p-site'),site_url:v('p-url'),logo_url:v('p-logo'),personal_email:v('p-pe'),work_email:v('p-we'),personal_phone:v('p-pp'),work_phone:v('p-wp'),country:v('p-country'),site_type:v('p-type'),hosting_provider:v('p-host'),database_hosting:v('p-db'),is_wordpress:$('p-wp-site').checked,owner_photo_base64:ph})});
+ const d=await r.json();if(r.ok){alert('Application submitted.');$('pf').reset()}else $('p-err').textContent=d.error||'Could not submit.'};
+</script>{% endblock %}

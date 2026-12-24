@@ -1,0 +1,56 @@
+{% extends "_base.html" %}
+{% block title %}Public Chat — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Public Rooms</h2>
+<div class="chat-layout">
+  <aside class="glass-panel chat-sidebar"><h4>Rooms</h4><div id="room-list"></div>
+    {% if user.role in ['admin','moderator'] %}<hr style="border-color:var(--line);margin:12px 0"><form id="subroom-form"><div class="field"><input id="subroom-name" placeholder="New subroom name"></div><div class="field"><select id="subroom-type"><option value="text">Text</option><option value="vvs">VVS (video)</option></select></div><button class="btn btn--ghost btn--small" type="submit">Create Subroom</button></form>{% endif %}
+    <hr style="border-color:var(--line);margin:12px 0">
+    <details class="collapsible"><summary>Watch Together</summary><div class="collapsible-body">
+      <div id="watch-controls"><div class="field"><select id="yt-source"><option value="youtube">YouTube</option><option value="video">Direct video URL (unlock)</option></select></div><div class="field"><input id="yt-id" placeholder="YouTube video ID or video URL"></div>
+        <button class="btn btn--ghost btn--small" id="yt-load">Load</button> <button class="btn btn--ghost btn--small" id="yt-play">Play</button> <button class="btn btn--ghost btn--small" id="yt-pause">Pause</button></div>
+      <div id="yt-player" style="margin-top:8px"></div><video id="direct-player" controls style="width:100%;display:none"></video>
+      <p class="form-note">Only the room owner or a moderator controls playback.</p></div></details></aside>
+  <section class="glass-panel chat-main">
+    <div style="padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><strong id="room-name">Global Lobby</strong>{% if user.role in ['admin','moderator'] %}<button id="save-room" class="btn btn--ghost btn--small">Save Room</button>{% endif %}</div>
+    <div id="vvs-controls" style="padding:10px;border-bottom:1px solid var(--line);display:flex;gap:8px;justify-content:center" hidden><button id="v-mute" class="btn btn--ghost" title="Mute">🎤</button><button id="v-cam" class="btn btn--ghost" title="Camera">📷</button><button id="v-share" class="btn btn--ghost" title="Share screen">🖥️</button><button id="v-leave" class="btn btn--danger" title="Leave">📞</button></div>
+    <div id="vvs-grid" class="vvs-zoom-grid"></div><div id="vvs-together" hidden style="padding:0 12px 12px"></div>
+    <div class="chat-messages" id="messages"></div><div class="typing-indicator" id="typing"></div>
+    <form class="chat-input-row" id="send-form"><input id="send-text" placeholder="Message the room…" required><button class="btn btn--primary" type="submit">Send</button></form></section>
+  <aside class="glass-panel chat-sidebar"><h4>Members &amp; Online</h4><div id="members"></div></aside>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/vvs.js') }}"></script><script src="https://www.youtube.com/iframe_api"></script><script src="{{ url_for('static', filename='js/musicstore.js') }}"></script><script src="{{ url_for('static', filename='js/player.js') }}"></script><script src="{{ url_for('static', filename='js/together.js') }}"></script><script src="{{ url_for('static', filename='js/minimusic.js') }}"></script><script>
+const $=i=>document.getElementById(i),me=window.BCHAT.username,priv={{ 'true' if user.role in ['admin','moderator'] else 'false' }};
+let s=window.socket,room='global-lobby',rtype='text',admin=null,members=[],roster={},muted=[],banned=[];
+const esc=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML},canMod=()=>priv||admin===me;
+async function rooms(){const d=await (await fetch('/api/pchat/rooms')).json();window._t={};d.rooms.forEach(r=>window._t[r.id]=r.type);
+ $('room-list').innerHTML=d.rooms.map(r=>`<div class="link-button room-item" data-r="${r.id}" data-t="${r.type}" data-n="${r.name}" style="cursor:pointer;padding:6px 0">${r.name} ${r.type==='vvs'?'🎥':'💬'}</div>`).join('');
+ document.querySelectorAll('.room-item').forEach(e=>e.onclick=()=>join(e.dataset.r,e.dataset.n,e.dataset.t))}
+function join(id,name,type){if(room){s.emit('leave_chat_room',{room_id:room});if(rtype==='vvs')BChatVVS.leave()}room=id;rtype=type||'text';$('room-name').textContent=name;$('messages').innerHTML='';$('vvs-controls').hidden=rtype!=='vvs';$('vvs-grid').innerHTML='';$('vvs-together').hidden=rtype!=='vvs';if(rtype==='vvs')BChatMini.mount($('vvs-together'),id);else BChatMini.unmount();
+ s.emit('join_chat_room',{room_id:id});s.emit('watch_join',{room_id:id});if(rtype==='vvs')BChatVVS.join(id,{videoContainerId:'vvs-grid'})}
+function msg(m){return `<div class="chat-message ${m.username===me?'chat-message--self':''}"><div class="chat-message__meta">${esc(m.username)} · ${new Date(m.sent_at).toLocaleTimeString()} ${canMod()?`<button class="link-button" onclick="mod('delete_message','','${m.id}')">delete</button>`:''}</div>${esc(m.text)}</div>`}
+function members_(){const names=members.length?members:Object.keys(roster);$('members').innerHTML=names.map(u=>{const st=roster[u]||'offline';
+ const c=canMod()&&u!==me?`<div class="member-row__actions">${muted.includes(u)?`<button class="btn btn--ghost btn--small" onclick="mod('unmute','${u}')">Unmute</button>`:`<button class="btn btn--ghost btn--small" onclick="mod('mute','${u}')">Mute</button>`}${banned.includes(u)?`<button class="btn btn--ghost btn--small" onclick="mod('unban_room','${u}')">Unban</button>`:`<button class="btn btn--ghost btn--small" onclick="mod('ban_room','${u}')">Ban</button>`}<button class="btn btn--danger btn--small" onclick="mod('kick','${u}')">Kick</button></div>`:'';
+ return `<div class="member-row"><span><span class="presence-dot presence-dot--${st}"></span>${esc(u)}</span>${c}</div>`}).join('')||'<p class="form-note">No presence data yet.</p>'}
+function mod(action,username,message_id){s.emit('moderate_action',{room_id:room,action,username,message_id})}
+function wire(){s.on('joined_room',d=>{$('messages').innerHTML=(d.recent_messages||[]).map(msg).join('');$('messages').scrollTop=1e9;admin=d.room_admin;members=d.members||[];muted=d.muted_users||[];banned=d.banned_users||[];members_()});
+ s.on('new_message',m=>{$('messages').insertAdjacentHTML('beforeend',msg(m));$('messages').scrollTop=1e9});
+ s.on('room_moderation_update',d=>{members=d.members||members;muted=d.muted_users||[];banned=d.banned_users||[];members_()});
+ s.on('force_leave_room',d=>{if(d.username===me){alert('You were removed from this room.');location.reload()}});
+ s.on('presence_update',d=>{roster[d.username]=d.status;members_()});
+ s.on('typing',d=>{$('typing').textContent=d.username+' is typing…';clearTimeout(window._tt);window._tt=setTimeout(()=>$('typing').textContent='',3000)});
+ s.on('error_message',d=>alert(d.error));
+ s.on('watch_state',st=>{if(!st)return;const dp=$('direct-player');if(st.source==='youtube'){dp.style.display='none';if(yt&&st.video_id){if(yt.getVideoData&&yt.getVideoData().video_id!==st.video_id)yt.loadVideoById(st.video_id,st.time||0);st.playing?yt.playVideo():yt.pauseVideo()}}
+  else if(st.url){dp.style.display='block';if(dp.src!==st.url)dp.src=st.url;st.playing?dp.play():dp.pause()}});
+ rooms();join(room,'Global Lobby','text')}
+$('send-form').onsubmit=e=>{e.preventDefault();const i=$('send-text');if(!i.value.trim())return;s.emit('send_message',{room_id:room,text:i.value});i.value=''};
+$('send-text').oninput=()=>s.emit('typing',{room_id:room});
+if($('subroom-form'))$('subroom-form').onsubmit=async e=>{e.preventDefault();await fetch('/api/pchat/subrooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('subroom-name').value,type:$('subroom-type').value})});rooms()};
+if($('save-room'))$('save-room').onclick=async()=>{const r=await fetch(`/api/pchat/rooms/${room}/save`,{method:'POST'});const d=await r.json();if(r.ok)alert('Saved. Code: '+d.save_code)};
+$('v-mute').onclick=function(){this.style.opacity=BChatVVS.toggleMute()?.4:1};$('v-cam').onclick=function(){this.style.opacity=BChatVVS.toggleCamera()?.4:1};$('v-share').onclick=()=>BChatVVS.toggleScreenShare();$('v-leave').onclick=()=>{BChatVVS.leave();$('vvs-controls').hidden=true};
+let yt=null;window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('yt-player',{height:'180',width:'100%',host:'https://www.youtube-nocookie.com'})};
+$('yt-load').onclick=()=>{const src=$('yt-source').value,v=$('yt-id').value.trim();s.emit('watch_control',{room_id:room,action:'load',source:src,video_id:src==='youtube'?v:null,url:src!=='youtube'?v:null})};
+$('yt-play').onclick=()=>s.emit('watch_control',{room_id:room,action:'play',time:yt?yt.getCurrentTime():0});$('yt-pause').onclick=()=>s.emit('watch_control',{room_id:room,action:'pause',time:yt?yt.getCurrentTime():0});
+s?wire():document.addEventListener('bchat-socket-ready',()=>{s=window.socket;wire()});
+</script>{% endblock %}

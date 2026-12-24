@@ -1,0 +1,191 @@
+{% extends "_base.html" %}
+{% block title %}Apps — B-Chat1493{% endblock %}
+{% block content %}
+<h2>🧰 Apps</h2>
+<p class="form-note">More tools live in <a href="/creator">🎨 BC Creator Studio</a> and <a href="/devlab">💻 BC DevLab</a>; study tools pair with <a href="/reading">📖 Reading &amp; Studying</a>.</p>
+<p class="form-note">Everyday utilities — logged-in only. Nothing here is stored on our servers except the calculator/to-do/calendar convenience data, which stays in your own browser.</p>
+
+<div class="tab-bar" id="app-tabs">
+  <button data-app="calculator" class="is-active">Calculator</button>
+  <button data-app="todo">To-Do List</button>
+  <button data-app="calendar">Calendar</button>
+  <button data-app="editor">Code Editor</button>
+</div>
+<div class="form-note" style="margin-bottom:10px;">Online in this app right now: <strong id="app-online-count">0</strong> · Total uses: <span id="app-uses-count">—</span></div>
+
+<div class="glass-panel app-tile" id="app-calculator">
+  <div class="field"><input id="calc-display" readonly style="font-family:var(--font-mono);font-size:1.4rem;text-align:right;"></div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+    <button class="btn btn--ghost" onclick="calcInput('7')">7</button><button class="btn btn--ghost" onclick="calcInput('8')">8</button><button class="btn btn--ghost" onclick="calcInput('9')">9</button><button class="btn btn--ghost" onclick="calcInput('/')">÷</button>
+    <button class="btn btn--ghost" onclick="calcInput('4')">4</button><button class="btn btn--ghost" onclick="calcInput('5')">5</button><button class="btn btn--ghost" onclick="calcInput('6')">6</button><button class="btn btn--ghost" onclick="calcInput('*')">×</button>
+    <button class="btn btn--ghost" onclick="calcInput('1')">1</button><button class="btn btn--ghost" onclick="calcInput('2')">2</button><button class="btn btn--ghost" onclick="calcInput('3')">3</button><button class="btn btn--ghost" onclick="calcInput('-')">−</button>
+    <button class="btn btn--ghost" onclick="calcInput('0')">0</button><button class="btn btn--ghost" onclick="calcInput('.')">.</button><button class="btn btn--primary" onclick="calcEquals()">=</button><button class="btn btn--ghost" onclick="calcInput('+')">+</button>
+    <button class="btn btn--danger" style="grid-column:span 4;" onclick="calcClear()">Clear</button>
+  </div>
+</div>
+
+<div class="glass-panel app-tile" id="app-todo" hidden>
+  <form id="todo-form" style="display:flex;gap:8px;"><input id="todo-input" placeholder="Add a task…" style="flex:1;"><button class="btn btn--primary btn--small" type="submit">Add</button></form>
+  <div id="todo-list" style="margin-top:12px;"></div>
+</div>
+
+<div class="glass-panel app-tile" id="app-calendar" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <button class="btn btn--ghost btn--small" id="cal-prev">‹</button>
+    <strong id="cal-month-label"></strong>
+    <button class="btn btn--ghost btn--small" id="cal-next">›</button>
+  </div>
+  <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:0.85rem;"></div>
+  <div class="field" style="margin-top:14px;"><label for="cal-note-input">Add a note for the selected day</label><input id="cal-note-input"></div>
+  <div id="cal-notes-list" class="form-note"></div>
+</div>
+
+<div class="glass-panel app-tile" id="app-editor" hidden>
+  <p class="form-note">Connect a local folder (Chromium browsers) and edit files directly — nothing is uploaded anywhere. Supports HTML/CSS/JS/PHP/Python and plain text.</p>
+  <button id="editor-connect-btn" class="btn btn--ghost btn--small">Connect Folder</button>
+  <button id="editor-new-file-btn" class="btn btn--ghost btn--small">New File</button>
+  <button id="editor-save-btn" class="btn btn--primary btn--small">Save</button>
+  <div class="code-editor-shell" style="margin-top:12px;">
+    <div class="glass-panel code-editor-filelist" id="editor-filelist"></div>
+    <textarea class="code-editor-textarea" id="editor-textarea" spellcheck="false" placeholder="Connect a folder and open a file to start editing…"></textarea>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='js/apps2.js') }}"></script>
+<script src="{{ url_for('static', filename='js/appslogic2.js') }}"></script>
+<script src="{{ url_for('static', filename='js/apps3.js') }}"></script>
+<script src="{{ url_for('static', filename='js/apps4.js') }}"></script>
+<script>
+let socket = window.socket;
+document.addEventListener('bchat-socket-ready', () => { socket = window.socket; enterApp('calculator'); });
+document.querySelectorAll('#app-tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#app-tabs button').forEach(b => b.classList.remove('is-active'));
+    btn.classList.add('is-active');
+    document.querySelectorAll('.app-tile').forEach(p => p.hidden = true);
+    document.getElementById('app-' + btn.dataset.app).hidden = false;
+    enterApp(btn.dataset.app);
+  });
+});
+function enterApp(appId) {
+  if (socket) socket.emit('app_enter', { app_id: appId });
+  if (socket) socket.once('app_online_count', (d) => { if (d.app_id === appId) document.getElementById('app-online-count').textContent = d.count; });
+}
+enterApp('calculator');
+
+// ---- Calculator ----
+let calcExpr = '';
+function calcInput(v) { calcExpr += v; document.getElementById('calc-display').value = calcExpr; }
+function calcClear() { calcExpr = ''; document.getElementById('calc-display').value = ''; }
+function calcEquals() {
+  try {
+    if (!/^[0-9+\-*/. ]+$/.test(calcExpr)) throw new Error('invalid');
+    document.getElementById('calc-display').value = Function('"use strict";return (' + calcExpr + ')')();
+    calcExpr = String(document.getElementById('calc-display').value);
+  } catch (e) { document.getElementById('calc-display').value = 'Error'; calcExpr = ''; }
+}
+
+// ---- To-Do (localStorage, per-device) ----
+function loadTodos() { return JSON.parse(localStorage.getItem('bchat_todos') || '[]'); }
+function saveTodos(list) { localStorage.setItem('bchat_todos', JSON.stringify(list)); }
+function renderTodos() {
+  const list = loadTodos();
+  document.getElementById('todo-list').innerHTML = list.map((t, i) =>
+    `<div><label><input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${i})"> <span style="${t.done ? 'text-decoration:line-through;opacity:.6;' : ''}">${t.text}</span></label> <button class="link-button" onclick="removeTodo(${i})">remove</button></div>`
+  ).join('') || '<p class="form-note">No tasks yet.</p>';
+}
+function toggleTodo(i) { const list = loadTodos(); list[i].done = !list[i].done; saveTodos(list); renderTodos(); }
+function removeTodo(i) { const list = loadTodos(); list.splice(i, 1); saveTodos(list); renderTodos(); }
+document.getElementById('todo-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('todo-input');
+  if (!input.value.trim()) return;
+  const list = loadTodos(); list.push({ text: input.value.trim(), done: false }); saveTodos(list);
+  input.value = ''; renderTodos();
+});
+renderTodos();
+
+// ---- Calendar (localStorage notes per date) ----
+let calDate = new Date();
+let calSelected = new Date();
+function calNotesKey() { return 'bchat_cal_notes'; }
+function loadCalNotes() { return JSON.parse(localStorage.getItem(calNotesKey()) || '{}'); }
+function saveCalNotes(notes) { localStorage.setItem(calNotesKey(), JSON.stringify(notes)); }
+function renderCalendar() {
+  const year = calDate.getFullYear(), month = calDate.getMonth();
+  document.getElementById('cal-month-label').textContent = calDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = ['S','M','T','W','T','F','S'].map(d => `<div style="color:var(--text-dim);font-weight:600;">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) grid.innerHTML += '<div></div>';
+  const notes = loadCalNotes();
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${year}-${month+1}-${d}`;
+    const hasNote = notes[key] && notes[key].length;
+    grid.innerHTML += `<div class="btn btn--ghost btn--small" style="cursor:pointer;${hasNote ? 'border-color:var(--cyan);' : ''}" onclick="selectCalDay(${year},${month},${d})">${d}</div>`;
+  }
+  renderCalNotes();
+}
+function selectCalDay(y, m, d) { calSelected = new Date(y, m, d); renderCalNotes(); }
+function renderCalNotes() {
+  const key = `${calSelected.getFullYear()}-${calSelected.getMonth()+1}-${calSelected.getDate()}`;
+  const notes = loadCalNotes();
+  document.getElementById('cal-notes-list').innerHTML = `<strong>${calSelected.toDateString()}</strong><br>` + (notes[key] || []).map((n, i) => `${n} <button class="link-button" onclick="removeCalNote('${key}',${i})">x</button><br>`).join('');
+}
+function removeCalNote(key, i) { const notes = loadCalNotes(); notes[key].splice(i, 1); saveCalNotes(notes); renderCalNotes(); renderCalendar(); }
+document.getElementById('cal-prev').addEventListener('click', () => { calDate.setMonth(calDate.getMonth() - 1); renderCalendar(); });
+document.getElementById('cal-next').addEventListener('click', () => { calDate.setMonth(calDate.getMonth() + 1); renderCalendar(); });
+document.getElementById('cal-note-input').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  const key = `${calSelected.getFullYear()}-${calSelected.getMonth()+1}-${calSelected.getDate()}`;
+  const notes = loadCalNotes(); notes[key] = notes[key] || []; notes[key].push(e.target.value.trim()); saveCalNotes(notes);
+  e.target.value = ''; renderCalNotes(); renderCalendar();
+});
+renderCalendar();
+
+// ---- Code Editor (File System Access API) ----
+let editorDirHandle = null;
+let currentFileHandle = null;
+document.getElementById('editor-connect-btn').addEventListener('click', async () => {
+  if (!window.showDirectoryPicker) { alert("Your browser doesn't support local folder access (Chrome/Edge only)."); return; }
+  editorDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+  await refreshFileList();
+});
+async function refreshFileList() {
+  const listEl = document.getElementById('editor-filelist');
+  listEl.innerHTML = '';
+  if (!editorDirHandle) return;
+  for await (const [name, handle] of editorDirHandle.entries()) {
+    if (handle.kind === 'file') {
+      const div = document.createElement('div');
+      div.textContent = name;
+      div.addEventListener('click', () => openFile(handle));
+      listEl.appendChild(div);
+    }
+  }
+}
+async function openFile(handle) {
+  currentFileHandle = handle;
+  const file = await handle.getFile();
+  document.getElementById('editor-textarea').value = await file.text();
+}
+document.getElementById('editor-new-file-btn').addEventListener('click', async () => {
+  if (!editorDirHandle) { alert('Connect a folder first.'); return; }
+  const name = prompt('New file name (e.g. index.html, script.py):');
+  if (!name) return;
+  currentFileHandle = await editorDirHandle.getFileHandle(name, { create: true });
+  document.getElementById('editor-textarea').value = '';
+  refreshFileList();
+});
+document.getElementById('editor-save-btn').addEventListener('click', async () => {
+  if (!currentFileHandle) { alert('Open or create a file first.'); return; }
+  const writable = await currentFileHandle.createWritable();
+  await writable.write(document.getElementById('editor-textarea').value);
+  await writable.close();
+  alert('Saved.');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,1 @@
+{ "name": "bchat1493-tests", "private": true, "description": "Browser-simulation tests (jsdom) for B-Chat1493", "devDependencies": { "jsdom": "^31.0.1" } }

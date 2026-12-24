@@ -1,0 +1,21 @@
+{% extends "_base.html" %}
+{% block title %}License — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel" style="max-width:760px"><h1>End-User License Agreement (EULA)</h1>
+<h3>1. Proprietary Rights</h3><p>The source code, logic, assets, and architecture of B-Chat1493 are proprietary. Reuse requires explicit written authorization from the owner.</p>
+<h3>2. Authorized Binary Distribution</h3><p>Unmodified, compiled installer packages may be shared for end-user deployment only.</p>
+<h3>3. Requesting a License</h3><p>Submit a request below to start a conversation about redistributing or modifying. This doesn't grant a license or process payment — you'll be contacted directly.</p></section>
+<section class="glass-panel form-panel" style="max-width:760px"><h3>Request a License</h3><form id="lr">
+ <div class="field"><label>Your photo</label><div class="photo-upload"><img id="lr-prev" class="photo-upload__preview" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><input type="file" id="lr-photo" accept="image/*"></div></div>
+ <div class="form-grid"><div class="field"><label for="lr-name">Full name</label><input id="lr-name" required></div><div class="field"><label for="lr-email">Email address</label><input id="lr-email" type="email" required></div></div>
+ <div class="form-grid"><div class="field"><label for="lr-phone">Phone number</label><input id="lr-phone" required></div><div class="field"><label for="lr-type">License type</label><select id="lr-type"><option value="redistribute_unmodified">Redistribute unmodified binaries</option><option value="modify_and_redistribute">Modify &amp; redistribute / white-label</option><option value="source_access">Source code access</option><option value="other">Other</option></select></div></div>
+ <div class="field"><label for="lr-addr">Address</label><input id="lr-addr" required></div><div class="field"><label for="lr-why">Why do you want this license?</label><textarea id="lr-why" rows="3" required></textarea></div><div class="field"><label for="lr-notes">Other notes</label><textarea id="lr-notes" rows="2"></textarea></div>
+ <div class="form-error" id="lr-err"></div><button class="btn btn--primary" type="submit">Submit Request</button></form></section>
+<section class="glass-panel form-panel" style="max-width:760px;text-align:center"><a href="mailto:bdmovies1493@gmail.com" class="btn btn--primary">✉️ bdmovies1493@gmail.com</a></section>
+{% endblock %}
+{% block extra_scripts %}<script>
+let ph=null;const $=i=>document.getElementById(i);
+$('lr-photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ph=r.result;$('lr-prev').src=r.result};r.readAsDataURL(f)};
+$('lr').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/license-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({full_name:$('lr-name').value.trim(),email:$('lr-email').value.trim(),phone:$('lr-phone').value.trim(),license_type:$('lr-type').value,address:$('lr-addr').value.trim(),reason:$('lr-why').value.trim(),notes:$('lr-notes').value.trim(),photo_base64:ph})});
+ const d=await r.json();if(r.ok){alert('Request submitted.');$('lr').reset()}else $('lr-err').textContent=d.error||'Could not submit.'};
+</script>{% endblock %}

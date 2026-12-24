@@ -1,0 +1,26 @@
+{% extends "_base.html" %}
+{% block title %}Access Restricted — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel" style="max-width:560px;text-align:center;">
+  <h2>Access Restricted</h2>
+  <p>Your IP address ({{ ip }}) has been banned{% if ban_record and ban_record.reason %}: {{ ban_record.reason }}{% endif %}.</p>
+  {% if ban_record and ban_record.expires_at %}<p class="form-note">This ban expires at {{ ban_record.expires_at }}.</p>
+  {% elif ban_record %}<p class="form-note">This is a permanent ban.</p>{% endif %}
+  <form id="unban-form" style="margin-top:20px;text-align:left;">
+    <div class="field"><label for="unban-message">Explain why you should be unbanned</label><textarea id="unban-message" rows="3" required></textarea></div>
+    <div class="form-error" id="unban-error"></div>
+    <button class="btn btn--primary" type="submit">Submit Unban Request</button>
+  </form>
+</section>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+document.getElementById('unban-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('unban-error');
+  const res = await fetch('/api/unban-request', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ message: document.getElementById('unban-message').value }) });
+  const data = await res.json();
+  errEl.textContent = res.ok ? 'Request submitted.' : (data.error || 'Could not submit.');
+});
+</script>
+{% endblock %}

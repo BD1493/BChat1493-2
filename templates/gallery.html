@@ -1,0 +1,16 @@
+{% extends "_base.html" %}
+{% block title %}Gallery — B-Chat1493{% endblock %}
+{% block content %}
+<h2>🖼️ Community Gallery</h2><p class="form-note">Share your art, pixel art, posters and creations. Everything is reviewed by the admin before it appears.</p>
+<details class="collapsible glass-panel" style="padding:10px 16px;margin-bottom:16px"><summary>📤 Share your work</summary><div class="collapsible-body"><form id="g-form" style="max-width:520px"><div class="field"><input id="g-title" placeholder="Title" maxlength="100" required></div><div class="field"><textarea id="g-desc" rows="2" placeholder="Description (optional)"></textarea></div><div class="field"><input type="file" id="g-file" accept="image/png,image/jpeg,image/webp" required><span class="form-note">PNG/JPG/WebP, up to 4 MB. Only upload things you made or may share.</span></div><div class="form-error" id="g-err"></div><button class="btn btn--primary btn--small">Submit for review</button></form><h4>My uploads</h4><div id="g-mine" class="form-note"></div></div></details>
+<div id="g-grid" class="gal-grid"></div>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i),esc=BChatPass.esc;
+async function load(){const d=await (await fetch('/api/gallery')).json();$('g-grid').innerHTML=d.items.map(g=>`<div class="glass-panel gal-card"><img src="/api/gallery/${g.id}/image" alt="${esc(g.title)}" loading="lazy"><div style="padding:10px"><strong>${esc(g.title)}</strong><div class="form-note">by @${esc(g.owner)}</div><p class="form-note">${esc(g.description)}</p><button class="btn btn--ghost btn--small lk" data-id="${g.id}">${g.liked?'❤':'🤍'} ${g.likes}</button></div></div>`).join('')||'<p class="form-note">The gallery is empty — be the first!</p>';
+ document.querySelectorAll('.lk').forEach(b=>b.onclick=async()=>{const r=await fetch(`/api/gallery/${b.dataset.id}/like`,{method:'POST'});if(r.status===401){alert('Log in to like.');return}const j=await r.json();b.textContent=`${j.liked?'❤':'🤍'} ${j.likes}`});
+ if(BCHAT.loggedIn){const m=await (await fetch('/api/gallery?mine=1')).json();$('g-mine').innerHTML=m.items.map(g=>`<div>${esc(g.title)} <span class="tag ${g.status==='approved'?'tag--ok':g.status==='rejected'?'tag--danger':'tag--warn'}">${g.status}</span> <button class="link-button" onclick="del('${g.id}')">delete</button></div>`).join('')||'Nothing yet.'}}
+async function del(id){if(confirm('Delete this piece?')){await fetch('/api/gallery/'+id,{method:'DELETE'});load()}}
+$('g-form').onsubmit=async e=>{e.preventDefault();const f=$('g-file').files[0];if(!f)return;if(f.size>4e6){$('g-err').textContent='Under 4 MB, please.';return}const fd=new FormData();fd.append('title',$('g-title').value);fd.append('description',$('g-desc').value);fd.append('file',f);
+ const r=await fetch('/api/gallery',{method:'POST',body:fd});const j=await r.json();$('g-err').style.color=r.ok?'var(--green)':'';$('g-err').textContent=r.ok?'Submitted — it will appear once approved.':(j.error||'Upload failed.');if(r.ok){e.target.reset();load()}};load();
+</script>{% endblock %}

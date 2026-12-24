@@ -1,0 +1,8 @@
+{% extends "_base.html" %}
+{% block title %}Site Directory — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel" style="max-width:800px"><h1>B-Chat1493 Directory</h1><ul style="line-height:2.2;font-size:1.05rem">
+<li><a href="{{ url_for('app_routes.index') }}">Home</a></li><li><a href="{{ url_for('app_routes.about_page') }}">About</a></li><li><a href="{{ url_for('forums.forums_index') }}">Forums</a></li>{% if has_feature('soundstation') %}<li><a href="/music">Music &amp; Radio</a></li>{% endif %}{% if has_feature('reading') %}<li><a href="/reading">Reading</a></li>{% endif %}<li><a href="{{ url_for('partners.partners_page') }}">Partners</a></li>
+<li><a href="{{ url_for('app_routes.downloads_page') }}">Downloads</a></li><li><a href="{{ url_for('app_routes.updates_page') }}">Updates</a></li><li><a href="{{ url_for('app_routes.status_page') }}">Status</a></li>
+<li><a href="{{ url_for('signup.signup_page') }}">Sign Up</a></li><li><a href="{{ url_for('login.login_page') }}">Log In</a></li><li><a href="{{ url_for('app_routes.tos_page') }}">Terms of Service</a></li><li><a href="{{ url_for('app_routes.license_page') }}">License</a></li></ul></section>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "_base.html" %}
+{% block title %}Download B-Chat1493{% endblock %}
+{% block content %}
+<section style="max-width: 900px; margin: 0 auto;">
+  <h1>Get B-Chat1493 on your device</h1>
+  <p class="form-note">Install it like a real app. Chat online when connected, or queue messages offline — they sync automatically once you're back online.</p>
+
+  <div class="glass-panel" style="padding:20px;border:1px solid var(--amber);margin-bottom:30px;">
+    <h3 style="color:var(--amber);">⚠️ Installation Warnings</h3>
+    <p class="form-note">These native builds aren't signed with a commercial certificate, so your OS will warn you on first install — this is normal for independently-built software, not a sign anything's wrong.</p>
+    <ul class="form-note">
+      <li><strong>Windows:</strong> if SmartScreen blocks the installer, click "More info" → "Run anyway".</li>
+      <li><strong>macOS:</strong> if it says the app is from an "unidentified developer", go to System Settings → Privacy &amp; Security → "Open Anyway".</li>
+      <li><strong>Android:</strong> enable "Install unknown apps" for your browser/file manager to sideload the APK.</li>
+    </ul>
+  </div>
+
+  <div id="download-recommended" class="glass-panel card" style="margin-bottom:24px;"></div>
+
+  <div class="card-grid">
+    <div class="glass-panel card">
+      <h4>🪟 Windows Desktop</h4>
+      <p class="form-note">Native app built with Electron.</p>
+      <a href="https://github.com/BD1493/bchat1493/releases/latest/download/bchat1493-windows-setup.exe" class="btn btn--primary btn--small">Download Installer (.exe)</a>
+      <a href="https://github.com/BD1493/bchat1493/releases/latest/download/bchat1493-windows.msix" class="btn btn--ghost btn--small" style="margin-top:6px;">Download MSIX Package</a>
+    </div>
+    <div class="glass-panel card">
+      <h4>🍏 macOS</h4>
+      <p class="form-note">Universal build (Apple Silicon + Intel).</p>
+      <a href="https://github.com/BD1493/bchat1493/releases/latest/download/bchat1493-mac.dmg" class="btn btn--primary btn--small">Download Disk Image (.dmg)</a>
+    </div>
+    <div class="glass-panel card">
+      <h4>🐧 Linux</h4>
+      <p class="form-note">Debian/Ubuntu-based distributions.</p>
+      <a href="https://github.com/BD1493/bchat1493/releases/latest/download/bchat1493-linux.deb" class="btn btn--primary btn--small">Download .deb Package</a>
+    </div>
+    <div class="glass-panel card">
+      <h4>🤖 Android</h4>
+      <p class="form-note">Sideload the APK, or just install the PWA below (no sideloading needed).</p>
+      <a href="https://github.com/BD1493/bchat1493/releases/latest/download/bchat1493-android.apk" class="btn btn--primary btn--small">Download APK</a>
+      <button id="android-install-btn" class="btn btn--ghost btn--small" hidden style="margin-top:6px;">Install PWA Instead</button>
+    </div>
+    <div class="glass-panel card">
+      <h4>🍎 iOS (advanced)</h4>
+      <p class="form-note">Unsigned IPA — needs AltStore/Sideloadly or your own Apple Developer account to install on a real device. Most iPhone users should just use "Add to Home Screen" in Safari below instead.</p>
+      <a href="https://github.com/BD1493/bchat1493/releases/latest/download/bchat1493-ios.ipa" class="btn btn--ghost btn--small">Download Unsigned IPA</a>
+    </div>
+  </div>
+
+  <p class="form-note" style="margin-top:10px;">Downloads link to this repo's <a href="https://github.com/BD1493/bchat1493/releases/latest" target="_blank">latest GitHub Release</a> — built automatically by the included Actions workflows. Update the repo owner/name in this page if yours differs from <code>BD1493/bchat1493</code>.</p>
+
+  <div class="glass-panel card" style="margin-top:24px;">
+    <h4>📱 iPhone / iPad / Chromebook / Desktop Chrome</h4>
+    <p class="form-note"><strong>iOS:</strong> open this site in Safari, tap Share → "Add to Home Screen".</p>
+    <p class="form-note"><strong>Chromebook / Desktop Chrome or Edge:</strong> look for the install icon in the address bar, or use the button below.</p>
+    <button id="desktop-install-btn" class="btn btn--primary btn--small" hidden>Install App (PWA)</button>
+  </div>
+
+  <div class="glass-panel card" style="margin-top:24px;">
+    <h4>🖥️ Building it yourself</h4>
+    <p class="form-note">All native installers above are produced from the Electron project in <code>/electron-app</code> of this codebase via <code>electron-builder</code>, and automatically via the included GitHub Actions workflows on every push to main.</p>
+  </div>
+</section>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredPrompt = e;
+  document.getElementById('android-install-btn').hidden = false;
+  document.getElementById('desktop-install-btn').hidden = false;
+});
+['android-install-btn', 'desktop-install-btn'].forEach(id => {
+  document.getElementById(id).addEventListener('click', async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; });
+});
+const ua = navigator.userAgent;
+const rec = document.getElementById('download-recommended');
+if (/iPhone|iPad|iPod/.test(ua)) rec.innerHTML = "<strong>Detected: iPhone/iPad</strong> — use Safari's Share → Add to Home Screen below.";
+else if (/Android/.test(ua)) rec.innerHTML = "<strong>Detected: Android</strong> — grab the APK above, or tap Install PWA once it appears.";
+else rec.innerHTML = "<strong>Detected: Desktop/Chromebook</strong> — use Install App below, or grab a native installer above.";
+</script>
+{% endblock %}

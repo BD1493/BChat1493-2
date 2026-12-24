@@ -1,0 +1,50 @@
+{% extends "_base.html" %}
+{% block title %}Private Chat — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Private Chat Rooms</h2>
+<div class="card-grid">
+  <div class="glass-panel card"><h4>Create a Room</h4><form id="create-form"><div class="field"><input id="room-name" placeholder="Room name" required></div><div class="field"><select id="room-type"><option value="text">Text</option><option value="vvs">VVS (video)</option></select></div><div class="field"><label><input type="checkbox" id="req-adm"> Require admin admission</label></div><button class="btn btn--primary" type="submit">Create</button></form></div>
+  <div class="glass-panel card"><h4>Join a Room</h4><form id="join-form"><div class="field"><input id="join-code" placeholder="Join code" required></div><button class="btn btn--primary" type="submit">Join</button></form></div>
+  <div class="glass-panel card"><h4>Load a Saved Room</h4><form id="load-form"><div class="field"><textarea id="load-json" rows="3" placeholder="Paste saved room JSON" required></textarea></div><button class="btn btn--primary" type="submit">Load</button></form></div>
+</div>
+<h3>My Rooms</h3>
+<div class="card-grid">{% for r in my_rooms %}
+  <div class="glass-panel card"><strong>{{ r.name }}</strong> {{ '🎥' if r.type == 'vvs' else '💬' }}<br>Join code: <code>{{ r.join_code }}</code><br>{% if r.admin == user.username %}<span class="tag tag--ok">You're the admin</span>{% endif %}
+    {% if r.pending_admission and r.admin == user.username %}<div class="form-note" style="margin-top:6px">Waiting: {% for p in r.pending_admission %}{{ p }} <button class="link-button" onclick="admit('{{ r.id }}','{{ p }}','admit')">admit</button> <button class="link-button" onclick="admit('{{ r.id }}','{{ p }}','reject')">reject</button> {% endfor %}</div>{% endif %}
+    <div style="margin-top:10px"><button class="btn btn--primary btn--small open-room" data-r="{{ r.id }}" data-n="{{ r.name }}" data-t="{{ r.type }}">Open Chat</button></div></div>
+{% else %}<p class="form-note">No private rooms yet — create or join one above.</p>{% endfor %}</div>
+<div id="panel" style="margin-top:22px" hidden><div class="chat-layout">
+  <aside class="glass-panel chat-sidebar"><h4 id="p-title"></h4><form id="invite-form"><div class="field"><input id="invite-user" placeholder="Invite by username"></div><button class="btn btn--ghost btn--small" type="submit">Invite</button></form></aside>
+  <section class="glass-panel chat-main"><div style="padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><strong id="p-name"></strong><div><button id="p-save" class="btn btn--ghost btn--small">Save Room</button> <button id="p-leave" class="btn btn--danger btn--small">Leave</button></div></div>
+    <div id="p-vvs-c" style="padding:10px;border-bottom:1px solid var(--line);display:flex;gap:8px;justify-content:center" hidden><button id="pv-mute" class="btn btn--ghost">🎤</button><button id="pv-cam" class="btn btn--ghost">📷</button><button id="pv-share" class="btn btn--ghost">🖥️</button><button id="pv-leave" class="btn btn--danger">📞</button></div>
+    <div id="p-vvs" class="vvs-zoom-grid"></div><div id="p-together" hidden style="padding:0 12px 12px"></div><div class="chat-messages" id="p-msgs"></div><div class="typing-indicator" id="p-typing"></div>
+    <form class="chat-input-row" id="p-send"><input id="p-text" placeholder="Message the room…" required><button class="btn btn--primary" type="submit">Send</button></form></section>
+  <aside class="glass-panel chat-sidebar"><h4>Members</h4><div id="p-members"></div></aside></div></div>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/vvs.js') }}"></script><script src="{{ url_for('static', filename='js/musicstore.js') }}"></script><script src="{{ url_for('static', filename='js/player.js') }}"></script><script src="{{ url_for('static', filename='js/together.js') }}"></script><script src="{{ url_for('static', filename='js/minimusic.js') }}"></script><script>
+const $=i=>document.getElementById(i),me=window.BCHAT.username,H={'Content-Type':'application/json'};let s=window.socket,room=null,rtype=null,admin=null,members=[],muted=[];
+const esc=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML},mine=()=>admin===me;
+const post=(u,b)=>fetch(u,{method:'POST',headers:H,body:JSON.stringify(b||{})}).then(async r=>({ok:r.ok,d:await r.json().catch(()=>({}))}));
+$('create-form').onsubmit=async e=>{e.preventDefault();const {ok,d}=await post('/api/prchat/create',{name:$('room-name').value,type:$('room-type').value,requires_admission:$('req-adm').checked});if(ok){alert('Room created. Join code: '+d.join_code);location.reload()}else alert(d.error||'Could not create room.')};
+$('join-form').onsubmit=async e=>{e.preventDefault();const {ok,d}=await post('/api/prchat/join',{join_code:$('join-code').value});if(ok){alert(d.status==='pending_admission'?'Awaiting admin admission.':'Joined!');location.reload()}else alert(d.error||'Could not join.')};
+$('load-form').onsubmit=async e=>{e.preventDefault();let p;try{p=JSON.parse($('load-json').value)}catch(x){alert('Invalid JSON.');return}const {ok,d}=await post('/api/prchat/load',{json_blob:p});if(ok){alert('Room recreated. Join code: '+d.join_code);location.reload()}else alert(d.error||'Could not load room.')};
+async function admit(id,u,a){await post(`/api/prchat/${id}/admit`,{username:u,action:a});location.reload()}
+document.querySelectorAll('.open-room').forEach(b=>b.onclick=()=>open_(b.dataset.r,b.dataset.n,b.dataset.t));
+function open_(id,name,type){if(room){s.emit('leave_chat_room',{room_id:room});if(rtype==='vvs')BChatVVS.leave()}room=id;rtype=type;$('panel').hidden=false;$('p-title').textContent=name;$('p-name').textContent=name;$('p-msgs').innerHTML='';$('p-vvs-c').hidden=type!=='vvs';$('p-vvs').innerHTML='';$('p-together').hidden=type!=='vvs';if(type==='vvs')BChatMini.mount($('p-together'),id);else BChatMini.unmount();
+ s.emit('join_chat_room',{room_id:id});if(type==='vvs')BChatVVS.join(id,{videoContainerId:'p-vvs'});$('panel').scrollIntoView({behavior:'smooth'})}
+const msg=m=>`<div class="chat-message ${m.username===me?'chat-message--self':''}"><div class="chat-message__meta">${esc(m.username)} · ${new Date(m.sent_at).toLocaleTimeString()} ${mine()?`<button class="link-button" onclick="mod('delete_message','','${m.id}')">delete</button>`:''}</div>${esc(m.text)}</div>`;
+function mem(){$('p-members').innerHTML=members.map(u=>`<div class="member-row"><span>${esc(u)}${u===admin?' 👑':''}</span>${mine()&&u!==me?`<div class="member-row__actions">${muted.includes(u)?`<button class="btn btn--ghost btn--small" onclick="mod('unmute','${u}')">Unmute</button>`:`<button class="btn btn--ghost btn--small" onclick="mod('mute','${u}')">Mute</button>`}<button class="btn btn--danger btn--small" onclick="mod('kick','${u}')">Kick</button></div>`:''}</div>`).join('')||'<p class="form-note">No members yet.</p>'}
+function mod(action,username,message_id){s.emit('moderate_action',{room_id:room,action,username,message_id})}
+function wire(){s.on('joined_room',d=>{if(d.room_id!==room)return;$('p-msgs').innerHTML=(d.recent_messages||[]).map(msg).join('');$('p-msgs').scrollTop=1e9;admin=d.room_admin;members=d.members||[];muted=d.muted_users||[];mem()});
+ s.on('new_message',m=>{if(room){$('p-msgs').insertAdjacentHTML('beforeend',msg(m));$('p-msgs').scrollTop=1e9}});
+ s.on('room_moderation_update',d=>{members=d.members||members;muted=d.muted_users||[];mem()});
+ s.on('force_leave_room',d=>{if(d.username===me){alert('You were removed.');$('panel').hidden=true}});
+ s.on('typing',d=>{$('p-typing').textContent=d.username+' is typing…';clearTimeout(window._pt);window._pt=setTimeout(()=>$('p-typing').textContent='',3000)});s.on('error_message',d=>alert(d.error))}
+$('p-send').onsubmit=e=>{e.preventDefault();if(!room||!$('p-text').value.trim())return;s.emit('send_message',{room_id:room,text:$('p-text').value});$('p-text').value=''};
+$('p-text').oninput=()=>{if(room)s.emit('typing',{room_id:room})};
+$('invite-form').onsubmit=async e=>{e.preventDefault();if(!room)return;const {ok,d}=await post(`/api/prchat/${room}/invite`,{username:$('invite-user').value.trim()});alert(ok?'Invited.':d.error||'Could not invite.')};
+$('p-leave').onclick=async()=>{if(room){await post(`/api/prchat/${room}/leave`);location.reload()}};
+$('p-save').onclick=async()=>{if(!room)return;const {ok,d}=await post(`/api/prchat/${room}/save`);alert(ok?'Saved. Code: '+d.save_code:d.error||'Only the room admin can save.')};
+$('pv-mute').onclick=function(){this.style.opacity=BChatVVS.toggleMute()?.4:1};$('pv-cam').onclick=function(){this.style.opacity=BChatVVS.toggleCamera()?.4:1};$('pv-share').onclick=()=>BChatVVS.toggleScreenShare();$('pv-leave').onclick=()=>{BChatVVS.leave();$('p-vvs-c').hidden=true};
+s?wire():document.addEventListener('bchat-socket-ready',()=>{s=window.socket;wire()});
+</script>{% endblock %}

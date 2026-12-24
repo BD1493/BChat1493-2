@@ -1,0 +1,28 @@
+{% extends "_base.html" %}
+{% block title %}bc/{{ board_slug }} — B-Chat1493{% endblock %}
+{% block content %}
+<h2>bc/{{ board_slug }}</h2>
+<div style="display:flex;gap:10px;margin-bottom:14px"><button class="btn btn--ghost btn--small" id="s-new">New</button><button class="btn btn--ghost btn--small" id="s-top">Top</button><a href="/forums" class="btn btn--ghost btn--small">← All boards</a></div>
+{% if user %}<section class="glass-panel form-panel" style="max-width:720px"><h3>New Post</h3><form id="post-form"><div class="field"><input id="p-title" placeholder="Title" required></div><div class="field"><textarea id="p-body" rows="4" placeholder="What's on your mind?" required></textarea></div><div class="form-error" id="p-err"></div><button class="btn btn--primary" type="submit">Post</button></form></section>
+{% else %}<p class="form-note"><a href="{{ url_for('login.login_page') }}">Log in</a> to post or reply.</p>{% endif %}
+<div id="posts"></div>
+<div id="thread-modal" class="tos-overlay" hidden><div class="tos-modal glass-panel" style="max-width:720px;max-height:85vh;overflow-y:auto"><div id="thread-body"></div><div class="tos-modal__actions"><button class="btn btn--ghost" id="thread-close">Close</button></div></div></div>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i),B="{{ board_slug }}",IN=window.BCHAT.loggedIn,H={'Content-Type':'application/json'};let sort='new';
+const esc=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML};
+async function posts(){const d=await (await fetch(`/api/forums/boards/${B}/posts?sort=${sort}`)).json();
+ $('posts').innerHTML=(d.posts||[]).map(p=>`<div class="glass-panel forum-post" style="margin-bottom:12px"><div class="forum-post-layout"><div class="forum-vote">${IN?`<button onclick="vp('${p.id}',1)">▲</button>`:''}<span>${p.score}</span>${IN?`<button onclick="vp('${p.id}',-1)">▼</button>`:''}</div>
+ <div style="flex:1"><h3 style="cursor:pointer" onclick="thread('${p.id}')">${esc(p.title)}</h3><p class="form-note">by ${esc(p.author)} · ${new Date(p.created_at).toLocaleString()}</p><p>${esc(p.body).slice(0,240)}${p.body.length>240?'…':''}</p></div></div></div>`).join('')||'<p class="form-note">No posts yet — be the first.</p>'}
+const vote=(u,dir)=>fetch(u,{method:'POST',headers:H,body:JSON.stringify({direction:dir})});
+async function vp(id,dir){await vote(`/api/forums/posts/${id}/vote`,dir);posts()}async function vr(id,dir,pid){await vote(`/api/forums/replies/${id}/vote`,dir);thread(pid)}
+async function thread(pid){const d=await (await fetch('/api/forums/posts/'+pid)).json();const top=d.replies.filter(r=>!r.parent_reply_id),kids=id=>d.replies.filter(r=>r.parent_reply_id===id);
+ const rr=r=>`<div class="forum-post-layout" style="margin-top:10px"><div class="forum-vote">${IN?`<button onclick="vr('${r.id}',1,'${pid}')">▲</button>`:''}<span>${r.score}</span>${IN?`<button onclick="vr('${r.id}',-1,'${pid}')">▼</button>`:''}</div>
+ <div style="flex:1"><span class="form-note"><strong>${esc(r.author)}</strong> · ${new Date(r.created_at).toLocaleString()}</span><p>${esc(r.body)}</p>${IN?`<button class="link-button" onclick="rbox('${r.id}','${pid}')">Reply</button><div id="rb-${r.id}"></div>`:''}<div class="reply-thread">${kids(r.id).map(rr).join('')}</div></div></div>`;
+ $('thread-body').innerHTML=`<h3>${esc(d.post.title)}</h3><p class="form-note">by ${esc(d.post.author)}</p><p>${esc(d.post.body)}</p><hr style="border-color:var(--line)">
+ ${IN?`<div class="field"><textarea id="reply-in" rows="2" placeholder="Write a reply"></textarea></div><button class="btn btn--primary btn--small" onclick="reply('${pid}')">Reply</button>`:'<p class="form-note">Log in to reply.</p>'}<div>${top.map(rr).join('')||'<p class="form-note">No replies yet.</p>'}</div>`;$('thread-modal').hidden=false}
+function rbox(id,pid){$('rb-'+id).innerHTML=`<div class="field"><input id="nr-${id}" placeholder="Reply…"></div><button class="btn btn--ghost btn--small" onclick="reply('${pid}','${id}')">Send</button>`}
+async function reply(pid,parent){const i=$(parent?'nr-'+parent:'reply-in'),body=i.value.trim();if(!body)return;await fetch(`/api/forums/posts/${pid}/reply`,{method:'POST',headers:H,body:JSON.stringify({body,parent_reply_id:parent||null})});thread(pid)}
+const f=$('post-form');if(f)f.onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/forums/posts',{method:'POST',headers:H,body:JSON.stringify({board_slug:B,title:$('p-title').value.trim(),body:$('p-body').value.trim()})});const d=await r.json();if(r.ok){f.reset();posts()}else $('p-err').textContent=d.error||'Could not post.'};
+$('s-new').onclick=()=>{sort='new';posts()};$('s-top').onclick=()=>{sort='top';posts()};$('thread-close').onclick=()=>$('thread-modal').hidden=true;posts();
+</script>{% endblock %}

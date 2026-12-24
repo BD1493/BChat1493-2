@@ -1,0 +1,64 @@
+{% extends "_base.html" %}
+{% block title %}Sign Up — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel" style="max-width:640px"><h2>Create Your Account</h2>
+  <div class="step-wizard__progress" id="progress"></div>
+  <form id="signup-form">
+    <div class="step-wizard__step is-active" data-step="0">
+      <div class="form-grid"><div class="field"><label for="first_name">First name</label><input id="first_name" required></div><div class="field"><label for="last_name">Last name</label><input id="last_name" required></div></div>
+      <div class="field"><label for="username">Username</label><input id="username" required pattern="[a-zA-Z0-9_]{3,20}"></div>
+      <div class="field"><label for="birthdate">Birthdate</label><input id="birthdate" type="date" required></div>
+      <p class="form-note">You must be at least 13 to use B-Chat1493.</p><button type="button" class="btn btn--primary next">Next</button></div>
+    <div class="step-wizard__step" data-step="1">
+      <div class="field"><label for="password">Password</label><input id="password" type="password" required minlength="8"></div>
+      <div class="field"><label for="confirm_password">Confirm password</label><input id="confirm_password" type="password" required minlength="8"></div>
+      <div class="field"><label for="recovery_phrase">Password recovery phrase</label><input id="recovery_phrase" required></div>
+      <button type="button" class="btn btn--ghost prev">Back</button> <button type="button" class="btn btn--primary next">Next</button></div>
+    <div class="step-wizard__step" data-step="2">
+      <div class="field"><label for="email">Email address</label><input id="email" type="email"></div>
+      <div class="field" id="email-code-field" hidden><label for="email_code">Verification code</label><input id="email_code"><button type="button" id="send-email" class="btn btn--ghost btn--small" style="margin-top:6px;width:fit-content">Send code</button></div>
+      <p class="form-note" id="email-note"></p><button type="button" class="btn btn--ghost prev">Back</button> <button type="button" class="btn btn--primary next">Next</button></div>
+    <div class="step-wizard__step" data-step="3">
+      <div class="field"><label for="phone">Phone number</label><input id="phone" type="tel" placeholder="+1 555 123 4567"></div>
+      <div class="field" id="phone-code-field" hidden><label for="phone_code">Verification code</label><input id="phone_code"><button type="button" id="send-phone" class="btn btn--ghost btn--small" style="margin-top:6px;width:fit-content">Send code</button></div>
+      <p class="form-note" id="phone-note"></p><button type="button" id="phone-skip" class="link-button" hidden>📵 I can't get a code — continue without phone verification</button><button type="button" class="btn btn--ghost prev">Back</button> <button type="button" class="btn btn--primary next">Next</button></div>
+    <div class="step-wizard__step" data-step="4">
+      <div class="field"><label>Face photo (adults)</label><div class="photo-upload"><img id="photo-preview" class="photo-upload__preview" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><input type="file" id="face_photo" accept="image/*"></div><span class="form-note">Only visible to site admins. Stored encrypted.</span></div>
+      <div class="form-grid"><div class="field"><label for="gender">Gender</label><select id="gender"><option value="">Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Other</option></select></div><div class="field"><label for="bio">Bio</label><input id="bio"></div></div>
+      <button type="button" class="btn btn--ghost prev">Back</button> <button type="button" class="btn btn--primary next">Next</button></div>
+    <div class="step-wizard__step" data-step="5">
+      <details class="collapsible"><summary>Keys &amp; codes (optional)</summary><div class="collapsible-body">
+        <div class="form-grid"><div class="field"><label for="admin_key">Admin key</label><input id="admin_key"></div><div class="field"><label for="moderator_key">Moderator key</label><input id="moderator_key"></div></div>
+        <div class="field"><label for="family_code">Family-link code (from a parent's account)</label><input id="family_code"></div>
+        <div class="field"><label for="referral_code">Referral code (a friend's username)</label><input id="referral_code"></div></div></details>
+      <div class="field"><label>Human verification</label><div class="captcha-box"><span class="captcha-box__question" id="cq">…</span><input id="ca" type="number" placeholder="Answer" inputmode="numeric" required><button type="button" class="captcha-box__refresh" id="cr" title="New question">⟳</button></div></div>
+      <div class="form-error" id="signup-error"></div><button type="button" class="btn btn--ghost prev">Back</button> <button type="submit" class="btn btn--primary">Create Account</button></div>
+  </form>
+  <p class="form-note">Already have an account? <a href="{{ url_for('login.login_page') }}">Log in</a></p>
+</section>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i);let steps=[],idx=0,tok=null,photo=null,av={email_verification_available:false,phone_verification_available:false,photo_upload_available:false};
+const adult=()=>{const b=$('birthdate').value;return b&&Math.floor((Date.now()-new Date(b))/31557600000)>=18};
+function rebuild(){const a=adult();steps=[0,1];
+ if(av.email_verification_available||a)steps.push(2);if(av.phone_verification_available||a)steps.push(3);if(av.photo_upload_available&&a)steps.push(4);steps.push(5);
+ $('email-code-field').hidden=!av.email_verification_available;$('phone-code-field').hidden=!av.phone_verification_available;
+ $('email-note').textContent=a?'Required for adult accounts.':'Optional — verifying earns BC Coins.';$('phone-note').textContent=!av.phone_verification_available?'Phone verification isn\'t available right now — you can still sign up.':a?'Needed for adult accounts — but if the text never arrives you can continue without it.':'Optional — verifying earns BC Coins.';
+ $('progress').innerHTML=steps.map(()=>'<span></span>').join('')}
+function show(i){document.querySelectorAll('.step-wizard__step').forEach(e=>e.classList.remove('is-active'));
+ document.querySelector(`.step-wizard__step[data-step="${steps[i]}"]`).classList.add('is-active');document.querySelectorAll('#progress span').forEach((d,k)=>d.classList.toggle('is-done',k<=i));idx=i;if(steps[i]===5&&!tok)cap()}
+document.querySelectorAll('.next').forEach(b=>b.onclick=()=>{if(idx===0)rebuild();if(idx<steps.length-1)show(idx+1)});document.querySelectorAll('.prev').forEach(b=>b.onclick=()=>{if(idx>0)show(idx-1)});
+async function cap(){tok=await window.BChatCaptcha.load($('cq'))}$('cr').onclick=cap;
+$('face_photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{photo=r.result;$('photo-preview').src=r.result};r.readAsDataURL(f)};
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>({ok:r.ok,d:await r.json()}));
+$('send-email').onclick=async()=>{const {d}=await post('/api/signup/request-email-code',{email:$('email').value.trim()});$('signup-error').textContent=d.error||(d.sent?'Code sent — check your inbox.':d.note||'')};
+let skipTok=null;const skipBtn=()=>$('phone-skip').hidden=false;
+$('send-phone').onclick=async()=>{const {d}=await post('/api/signup/request-phone-code',{phone:$('phone').value.trim()});if(d.can_skip){skipTok=d.skip_token;skipBtn()}if(d.sent&&d.tries>=1)skipBtn();$('signup-error').textContent=d.error||(d.sent?'Code sent via SMS.':d.note||'')};
+$('phone-skip').onclick=async()=>{if(!skipTok){const {ok,d}=await post('/api/signup/phone-skip',{phone:$('phone').value.trim()});if(!ok){$('signup-error').textContent=d.error;return}skipTok=d.skip_token}$('signup-error').textContent='';$('phone-note').textContent='OK — you can continue without phone verification. You can add it later.';$('phone_code').required=false};
+$('signup-form').onsubmit=async e=>{e.preventDefault();$('signup-error').textContent='';const v=i=>$(i).value.trim();
+ const {ok,d}=await post('/api/signup',{first_name:v('first_name'),last_name:v('last_name'),username:v('username'),birthdate:$('birthdate').value,password:$('password').value,confirm_password:$('confirm_password').value,
+  recovery_phrase:v('recovery_phrase'),email:v('email'),email_code:v('email_code'),phone:v('phone'),phone_code:v('phone_code'),phone_skip_token:skipTok,gender:$('gender').value,bio:v('bio'),face_photo_base64:photo,
+  admin_key:v('admin_key'),moderator_key:v('moderator_key'),family_code:v('family_code'),referral_code:v('referral_code'),captcha_token:tok,captcha_answer:$('ca').value});
+ if(!ok){$('signup-error').textContent=d.error||'Signup failed.';cap();return}location.href='/dashboard'};
+fetch('/api/signup/verification-availability').then(r=>r.json()).then(a=>{av=a});rebuild();
+</script>{% endblock %}

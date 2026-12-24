@@ -1,0 +1,20 @@
+{% extends "_base.html" %}
+{% block title %}About — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel" style="max-width:820px"><h1>About B-Chat1493</h1>
+<p>B-Chat1493 is a real-time, encryption-first chat platform: public rooms, private rooms, permanent group chats, forums, friends, direct calls, watch-together, peer-to-peer file transfer, and an internal BC Coins economy.</p>
+<h3>What you can do here</h3><ul style="line-height:2">
+<li>Public and private chat rooms with full mute / kick / ban / unban moderation</li><li>Zoom-style voice, video, and screenshare (VVS) rooms</li><li>WhatsApp-style 1:1 calls between friends and family-linked accounts, with real ringing</li>
+<li>Watch Together — synced YouTube (privacy mode) by default; other links via a Marketplace unlock</li><li>Peer-to-peer file transfer — nothing stored on our servers; the recipient accepts first</li>
+<li>Forums (bc/board-name) — public to read, account required to post</li><li>Friends, profiles, and an internal Inbox (username@bchat1493.onrender.com)</li>
+<li>BC Coins &amp; Marketplace — earn coins from Tasks, spend them on perks and Game Passes</li>
+<li>Messaging Privacy (MP), push notifications, PWA install, offline message queueing</li></ul>
+<h3>Creating an account</h3><ol style="line-height:2"><li>Go to <a href="{{ url_for('signup.signup_page') }}">Sign Up</a> and step through name, birthdate (13+), and password</li><li>Adults (18+) verify their email (and phone when texts are working) and upload a face photo; minors can optionally verify for BC Coins</li><li>Solve the human-verification check</li><li>Optionally enter an admin/moderator key, family-link code, or referral code</li><li>You're in — explore rooms, forums and whatever has been switched on so far</li></ol>
+<h3>Trust &amp; safety</h3><p>Minimum age 13. Adult↔minor private contact (DMs, calls, mail, file transfer, invites) is blocked server-side, with one narrow exception: a family link created by a parent's own account and a one-time code handed over outside the app. Every request is scanned for injection/exploit attempts, sensitive-file probes are blocked outright, and repeated abuse auto-bans the source IP.</p></section>
+
+<section class="glass-panel card" style="margin-top:22px"><h3>What's inside B-Chat1493</h3>
+<p><strong>Talk:</strong> public &amp; private rooms, group chats, direct messages, calls, Zoom-style video rooms with a shared player, forums, friends and mail.</p>
+{% for grp in about_groups() %}<h4 style="margin:1em 0 .3em">{{ grp.group }}</h4><ul style="line-height:1.9">{% for it in grp['items'] %}<li><strong>{{ it.icon }} {{ it.name }}</strong> — {{ it.blurb }}</li>{% endfor %}</ul>{% else %}<p class="form-note">New hubs, games and tools are switched on one at a time — they'll appear here the moment they launch.</p>{% endfor %}
+<p style="margin-top:1em"><strong>BC Coins have no cash value</strong> — you earn them (daily login, tasks, games) and spend them on passes, upgrades and gifts. There is no real-money anything on this site.</p>
+<p><strong>Safety first:</strong> everyone is 13+, adults and teens are kept apart, uploads are reviewed by a human before they go public, and you can always report something. Questions? bdmovies1493@gmail.com</p></section>
+{% endblock %}

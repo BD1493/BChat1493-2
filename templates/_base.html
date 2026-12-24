@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}B-Chat1493{% endblock %}</title>
+<meta name="description" content="B-Chat1493 — real-time public and private chat rooms, encrypted and moderated.">
+<link rel="canonical" href="{{ request.url_root }}{{ request.path.lstrip('/') }}">
+<link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<meta name="theme-color" content="#05060a">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='images/icon-192.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body class="{{ 'embed' if request.args.get('embed') else '' }}">
+<div id="boot-loader" class="boot-loader" role="status" aria-live="polite">
+  <div class="boot-loader__scan"></div>
+  <img src="{{ url_for('static', filename='images/logo.png') }}" alt="" class="boot-loader__logo">
+  <p class="boot-loader__greeting" id="boot-greeting">Welcome to B-Chat1493</p>
+  <p class="boot-loader__status" id="boot-status">Establishing secure connection…</p>
+  <div class="boot-loader__bar"><div class="boot-loader__bar-fill" id="boot-bar-fill"></div></div>
+</div>
+{% if not session.get('tos_accepted') %}
+<div id="tos-overlay" class="tos-overlay" hidden><div class="tos-modal glass-panel">
+  <h2>Before you enter B-Chat1493</h2>
+  <p>By continuing you agree to our <a href="{{ url_for('app_routes.tos_page') }}" target="_blank">Terms of Service and Privacy Policy</a>. Your IP address is recorded for security and moderation. Admins and moderators may suspend any account and/or block any IP address.</p>
+  <div class="tos-modal__actions"><button id="tos-decline" class="btn btn--ghost">Decline</button><button id="tos-accept" class="btn btn--primary">I Agree &amp; Continue</button></div>
+</div></div>
+{% endif %}
+<div class="app-shell">
+  <header class="site-header">
+    <div class="site-header__brand">
+      <img src="{{ url_for('static', filename='images/logo.png') }}" alt="B-Chat1493 logo" class="site-header__logo">
+      <span class="site-header__name">B-Chat1493</span>
+      <a href="https://discord.gg/your-invite-here" target="_blank" rel="noopener" class="discord-icon" id="discord-icon" title="Join our Discord">💬</a>
+    </div>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Menu">☰</button>
+    <nav class="site-header__nav" id="site-header-nav">
+      <a href="{{ url_for('app_routes.index') }}">Home</a>
+      {% if visible_features %}<div class="dd"><button type="button">Hubs ▾</button><div class="dd-menu">
+        {% if has_feature('streamhub') %}<a href="/streaming">📺 BC StreamHub</a>{% endif %}{% if has_feature('videos') %}<a href="/videos">▶ BC Videos</a>{% endif %}{% if has_feature('soundstation') %}<a href="/music">🎧 BC SoundStation</a>{% endif %}{% if has_feature('reading') %}<a href="/reading">📖 BC Reading &amp; Studying</a>{% endif %}{% if has_feature('creator') %}<a href="/creator">🎨 BC Creator Studio</a>{% endif %}{% if has_feature('devlab') %}<a href="/devlab">💻 BC DevLab</a>{% endif %}{% if has_feature('games') %}<a href="{{ url_for('app_routes.games_page') }}">🎮 Games</a>{% endif %}{% if has_feature('apps') %}<a href="{{ url_for('app_routes.apps_page') }}">🧰 Apps</a>{% endif %}{% if has_feature('bookstore') %}<a href="/bookstore">📚 Book Store</a>{% endif %}{% if has_feature('gallery') %}<a href="/gallery">🖼️ Gallery</a>{% endif %}{% if has_feature('engagement') %}<a href="/engage">🏅 Quests, Avatar &amp; Pet</a>{% endif %}</div></div>{% endif %}
+      <a href="/news">News</a>
+      <div class="dd"><button type="button">Social ▾</button><div class="dd-menu">
+        <a href="{{ url_for('forums.forums_index') }}">Forums</a>
+        {% if user %}<a href="{{ url_for('pchat.pchat_page') }}">Public Room</a><a href="{{ url_for('prchat.prchat_page') }}">Private Rooms</a><a href="{{ url_for('app_routes.messages_page') }}">Messages</a><a href="{{ url_for('friends.friends_page') }}">Friends</a><a href="{{ url_for('inbox.inbox_page') }}">Inbox</a>{% endif %}
+        {% if has_feature('leaderboards') %}<a href="/leaderboard">🏆 Leaderboards</a>{% endif %}</div></div>
+      {% if user %}
+        <a href="{{ url_for('dashboard.dashboard_page') }}">Dashboard</a>
+        {% if user.role == 'admin' %}<a href="{{ url_for('admin.admin_page') }}">Admin</a>{% endif %}
+        <button id="nav-logout" class="link-button">Logout</button>
+      {% else %}
+        <a href="{{ url_for('signup.signup_page') }}">Signup</a>
+        <a href="{{ url_for('login.login_page') }}">Login</a>
+      {% endif %}
+      <a href="{{ url_for('app_routes.downloads_page') }}">Download</a>
+      <button class="theme-toggle" id="theme-toggle" title="Theme">🌓</button>
+      {% if user %}<button class="theme-toggle" id="notif-toggle" title="Notifications">🔔</button>{% endif %}
+    </nav>
+    <div class="site-header__stats">
+      <span><strong id="stat-chatters">0</strong> chatting</span><span><strong id="stat-rooms">0</strong> rooms</span><span><strong id="stat-accounts">0</strong> accounts</span>
+      {% if user %}<span>🪙 <strong id="header-bc-coins">{{ user.bc_coins or 0 }}</strong></span>{% endif %}
+    </div>
+  </header>
+  <div id="broadcast-banner" class="broadcast-banner" hidden></div>
+  <main class="site-main">{% block content %}{% endblock %}</main>
+  <footer class="site-footer">
+    <div>&copy; 2026 B-Chat1493. All rights reserved.</div>
+    <nav>
+      <a href="{{ url_for('app_routes.about_page') }}">About</a><a href="{{ url_for('app_routes.tos_page') }}">Terms &amp; Privacy</a>
+      <a href="{{ url_for('app_routes.license_page') }}">License</a><a href="{{ url_for('partners.partners_page') }}">Partners</a>
+      <a href="/news">News</a>{% if has_feature('leaderboards') %}<a href="/leaderboard">Leaderboards</a>{% endif %}{% if has_feature('gallery') %}<a href="/gallery">Gallery</a>{% endif %}<a href="{{ url_for('app_routes.updates_page') }}">Updates</a><a href="{{ url_for('app_routes.status_page') }}">Status</a>
+      <a href="{{ url_for('app_routes.sitemap_page') }}">Sitemap</a><a href="mailto:bdmovies1493@gmail.com">Contact Admin</a>
+    </nav>
+  </footer>
+</div>
+<div id="incoming-message-toast" class="incoming-toast" hidden></div>
+<div id="incoming-call-overlay" class="tos-overlay" hidden><div class="tos-modal glass-panel" style="text-align:center">
+  <h2 id="incoming-call-from">Incoming call…</h2><p class="form-note" id="incoming-call-type"></p>
+  <div class="tos-modal__actions" style="justify-content:center"><button id="call-decline-btn" class="btn btn--danger">Decline</button><button id="call-accept-btn" class="btn btn--primary">Accept</button></div>
+</div></div>
+<script>window.BCHAT={loggedIn:{{ 'true' if user else 'false' }},username:{{ (user.username|tojson) if user else 'null' }},role:{{ (user.role|tojson) if user else 'null' }},features:{{ visible_features|tojson }}};</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="{{ url_for('static', filename='js/fx.js') }}"></script><script src="{{ url_for('static', filename='js/passgate.js') }}"></script><script src="{{ url_for('static', filename='js/avatar.js') }}"></script><script src="{{ url_for('static', filename='js/engage.js') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/offline.js') }}"></script><script src="{{ url_for('static', filename='js/ai.js') }}"></script>
+{% if user %}<script src="{{ url_for('static', filename='js/push.js') }}"></script><script src="{{ url_for('static', filename='js/calls.js') }}"></script>
+<script>document.getElementById('notif-toggle').addEventListener('click',async()=>{if(await window.BChatPush.enable())alert('Notifications enabled.')});</script>{% endif %}
+{% block extra_scripts %}{% endblock %}
+</body></html>

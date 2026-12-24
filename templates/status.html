@@ -1,0 +1,11 @@
+{% extends "_base.html" %}
+{% block title %}Status — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel" style="max-width:560px;text-align:center"><h2>System Status</h2><div id="ind" style="font-size:3rem;margin:18px 0">⏳</div><p id="txt" class="form-note">Checking…</p>
+<table class="data-table" style="text-align:left;margin-top:16px"><tr><td>Database</td><td id="db">—</td></tr><tr><td>Storage backend</td><td id="be">—</td></tr><tr><td>Server time</td><td id="tm">—</td></tr></table></section>
+{% endblock %}
+{% block extra_scripts %}<script>
+async function check(){try{const d=await (await fetch('/api/status')).json(),ok=d.status==='operational';document.getElementById('ind').textContent=ok?'✅':'⚠️';document.getElementById('txt').textContent=ok?'All systems operational.':'Degraded — some features may not work.';
+ document.getElementById('db').textContent=d.database;document.getElementById('be').textContent=d.storage_backend;document.getElementById('tm').textContent=new Date(d.server_time).toLocaleString()}
+ catch(e){document.getElementById('ind').textContent='❌';document.getElementById('txt').textContent='Could not reach the server.'}}check();setInterval(check,15000);
+</script>{% endblock %}

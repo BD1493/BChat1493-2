@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: bchat1493
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && (cd tools/packager && npm ci --omit=dev || echo "Scratch packager skipped (Node not available)")
+    startCommand: gunicorn --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker -w 1 app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FLASK_ENV
+        value: production
+      # Everything below can ALSO live in one Render "Secret File" at /etc/secrets/.env (KEY=value lines)
+      # so you paste it once and never re-enter variables one by one. Real env vars win over the file.
+      - { key: FLASK_SECRET_KEY, sync: false }
+      - { key: ADMIN_SIGNUP_KEY, sync: false }
+      - { key: MODERATOR_SIGNUP_KEY, sync: false }
+      - { key: STORAGE_BACKEND, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: FERNET_KEY, sync: false }
+      - { key: SITE_BASE_URL, sync: false }
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_PORT, value: "587" }
+      - { key: SMTP_USERNAME, sync: false }
+      - { key: SMTP_PASSWORD, sync: false }
+      - { key: SMTP_FROM_ADDRESS, sync: false }
+      - { key: B2_KEY_ID, sync: false }
+      - { key: B2_APPLICATION_KEY, sync: false }
+      - { key: B2_BUCKET_NAME, sync: false }
+      - { key: B2_ENDPOINT_URL, sync: false }
+      - { key: VAPID_PUBLIC_KEY, sync: false }
+      - { key: VAPID_PRIVATE_KEY, sync: false }
+      - { key: VAPID_CLAIMS_EMAIL, sync: false }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: BREVO_SENDER_EMAIL, sync: false }
+      - { key: BREVO_SMS_SENDER, sync: false }
+      - { key: VERIPHONE_API_KEY, sync: false }
+      - { key: YOUTUBE_API_KEY, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: AI_API_KEY, sync: false }
+      - { key: AI_BASE_URL, sync: false }
+      - { key: AI_MODEL, sync: false }
+      - { key: B2_UPLOADS_KEY_ID, sync: false }
+      - { key: B2_UPLOADS_APPLICATION_KEY, sync: false }
+      - { key: B2_UPLOADS_BUCKET_NAME, sync: false }
+      - { key: B2_UPLOADS_ENDPOINT_URL, sync: false }
+      - { key: JAMENDO_CLIENT_ID, sync: false }

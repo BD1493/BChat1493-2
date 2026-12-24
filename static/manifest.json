@@ -1,0 +1,2 @@
+{"name":"B-Chat1493","short_name":"B-Chat1493","description":"Real-time encrypted public and private chat.","start_url":"/","scope":"/","display":"standalone","background_color":"#05060a","theme_color":"#05060a","orientation":"any",
+"icons":[{"src":"/static/images/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/static/images/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/static/images/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

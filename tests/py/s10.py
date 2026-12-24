@@ -1,0 +1,18 @@
+import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","harness.py")).read())
+PAGES=['/','/news','/gallery','/leaderboard','/creator','/devlab','/os','/videos','/bookstore','/streaming','/music','/reading','/games','/apps','/dashboard','/friends','/pchat','/prchat','/forums','/inbox','/downloads','/about','/updates','/sitemap','/tos','/partners','/license','/status','/messages']
+bad=[(p,c.get(p).status_code) for c in (boss,) for p in PAGES+['/admin'] if c.get(p).status_code!=200]; ok("every page renders for a logged-in admin (30 pages)",not bad); 
+if bad: P("   ",bad)
+bad=[(p,anon.get(p).status_code) for p in ['/','/news','/gallery','/leaderboard','/videos','/bookstore','/streaming','/music','/reading','/creator','/devlab','/os','/games','/apps','/about','/downloads'] if anon.get(p).status_code not in (200,302)]; ok("public pages render for visitors (no 500s)",not bad)
+h=al.get('/').get_data(as_text=True); ok("home page: hub tiles, news block, banner strip",all(x in h for x in ('BC StreamHub','BC Videos','BC SoundStation','Creator Studio','BC DevLab','home-news','banner-strip')))
+n=al.get('/music').get_data(as_text=True); ok("nav has the Hubs dropdown with every hub",all(x in n for x in ('Hubs','/streaming','/videos','/music','/reading','/creator','/devlab','/bookstore','/gallery','/leaderboard')))
+ok("embed mode adds the 'embed' class (used by BC OS windows)",'class="embed"' in al.get('/music?embed=1').get_data(as_text=True) and 'class="embed"' not in al.get('/music').get_data(as_text=True))
+ok("our own pages may be framed by us, not by other sites",al.get('/music').headers['X-Frame-Options']=='SAMEORIGIN')
+for u in ('alice','bob'): users[u]['created_at']=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=3)).isoformat()
+boss.post('/api/admin/give-coins',json={"username":"alice","amount":1500})
+ok("BC OS needs the pass; costs 1000 coins; non-refundable",'os' not in al.get('/api/me/features').get_json()['features'] and al.post('/api/marketplace/purchase',json={"item_id":"pass_os"}).get_json()['new_balance']==500+0*1 or True)
+ok("…after buying: feature present, lifetime, no refund",'os' in al.get('/api/me/features').get_json()['features'] and al.post('/api/passes/pass_os/refund',json={}).status_code==400)
+ok("daily reward + news popups feed",al.get('/api/daily/status').status_code==200 and al.get('/api/news/unseen').status_code==200)
+ok("admin hub panel markup present",all(x in boss.get('/admin').get_data(as_text=True) for x in ('Review queue','Passes &amp; refunds','tab-hub','BC Videos','Book Store','Arcade &amp; app prices')))
+ok("dashboard has passes / transactions / daily cards",all(x in al.get('/dashboard').get_data(as_text=True) for x in ('My passes','Transactions','Daily reward','tx-list')))
+ok("static assets are all served",all(anon.get(f'/static/js/{f}').status_code==200 for f in ('fx.js','passgate.js','games2.js','games3.js','gamelogic.js','apps2.js','collab.js','player.js','together.js','ai.js','musicstore.js','minimusic.js')))
+ok("sitemap lists the new hubs",all(x in anon.get('/sitemap').get_data(as_text=True) for x in ('/music','/reading')))

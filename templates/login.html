@@ -1,0 +1,30 @@
+{% extends "_base.html" %}
+{% block title %}Log In — B-Chat1493{% endblock %}
+{% block content %}
+<section class="glass-panel form-panel"><h2>Log In</h2>
+  <div class="step-wizard__progress"><span class="is-done" id="dot-1"></span><span id="dot-2"></span><span id="dot-3"></span></div>
+  <form id="login-form">
+    <div class="step-wizard__step is-active" id="step-1"><div class="field"><label for="identifier">Username or email</label><input id="identifier" required autocomplete="username"></div><button type="button" class="btn btn--primary" id="to-2">Next</button></div>
+    <div class="step-wizard__step" id="step-2"><div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div><button type="button" class="btn btn--ghost" id="back-1">Back</button> <button type="button" class="btn btn--primary" id="to-3">Next</button></div>
+    <div class="step-wizard__step" id="step-3"><div class="field"><label>Human verification</label><div class="captcha-box"><span class="captcha-box__question" id="cq">…</span><input id="ca" type="number" placeholder="Answer" inputmode="numeric" required><button type="button" class="captcha-box__refresh" id="cr" title="New question">⟳</button></div></div>
+      <div class="field" id="totp-box" hidden><label for="totp">Authenticator code</label><input id="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6-digit code (or a backup code)"></div><div class="form-error" id="login-error"></div><button type="button" class="btn btn--ghost" id="back-2">Back</button> <button type="submit" class="btn btn--primary">Log In</button></div>
+  </form>
+  <p class="form-note">No account? <a href="{{ url_for('signup.signup_page') }}">Sign up</a> · Just joining a meeting? <a href="#" id="guest-link">Continue as guest</a></p>
+</section>
+<div id="guest-modal" class="tos-overlay" hidden><div class="tos-modal glass-panel"><h3>Join as a Guest</h3>
+  <div class="field"><label for="guest-name">Your name</label><input id="guest-name"></div><div class="field"><label for="guest-username">Choose a username</label><input id="guest-username"></div>
+  <div class="field"><label><input type="checkbox" id="guest-adult"> I am 18 or older</label></div><div class="form-error" id="guest-error"></div>
+  <div class="tos-modal__actions"><button class="btn btn--ghost" id="guest-cancel">Cancel</button><button class="btn btn--primary" id="guest-go">Continue</button></div></div></div>
+{% endblock %}
+{% block extra_scripts %}<script>
+let tok=null;const S=['step-1','step-2','step-3'],$=i=>document.getElementById(i);
+function go(s){S.forEach((x,i)=>{$(x).classList.toggle('is-active',x===s);$('dot-'+(i+1)).classList.toggle('is-done',S.indexOf(s)>=i)});if(s==='step-3'&&!tok)cap()}
+async function cap(){tok=await window.BChatCaptcha.load($('cq'))}
+$('cr').onclick=cap;$('to-2').onclick=()=>{if($('identifier').value.trim())go('step-2')};$('back-1').onclick=()=>go('step-1');$('to-3').onclick=()=>{if($('password').value)go('step-3')};$('back-2').onclick=()=>go('step-2');
+$('login-form').onsubmit=async e=>{e.preventDefault();$('login-error').textContent='';
+ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:$('identifier').value.trim(),password:$('password').value,captcha_token:tok,captcha_answer:$('ca').value,totp:$('totp').value.trim()})});
+ const d=await r.json();if(!r.ok){$('login-error').textContent=d.error||'Login failed.';if(d.needs_totp)$('totp-box').hidden=false;cap();return}location.href='/dashboard'};
+$('guest-link').onclick=e=>{e.preventDefault();$('guest-modal').hidden=false};$('guest-cancel').onclick=()=>$('guest-modal').hidden=true;
+$('guest-go').onclick=async()=>{const r=await fetch('/api/temp-account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:$('guest-name').value.trim(),username:$('guest-username').value.trim(),is_adult_declared:$('guest-adult').checked})});
+ const d=await r.json();if(!r.ok){$('guest-error').textContent=d.error||'Could not create guest account.';return}location.href='/dashboard'};
+</script>{% endblock %}

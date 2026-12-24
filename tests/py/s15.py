@@ -1,0 +1,18 @@
+import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","harness.py")).read())
+PAGES=['/','/news','/gallery','/leaderboard','/creator','/devlab','/os','/videos','/bookstore','/streaming','/music','/reading','/games','/apps','/dashboard','/friends','/pchat','/prchat','/forums','/inbox','/downloads','/about','/updates','/sitemap','/tos','/partners','/license','/status','/messages','/engage']
+bad=[(p,boss.get(p).status_code) for p in PAGES+['/admin'] if boss.get(p).status_code!=200]; ok(f"all {len(PAGES)+1} pages render for an admin",not bad)
+if bad: P("   ",bad)
+bad=[(p,anon.get(p).status_code) for p in PAGES if anon.get(p).status_code not in (200,302)]; ok("all pages survive a visitor",not bad)
+h=al.get('/creator').get_data(as_text=True); ok("creator page: 4 new tabs + scripts",all(x in h for x in ('data-tab="video"','data-tab="board"','data-tab="poster"','data-tab="voxel"','js/creatorlogic.js','js/creator2.js','mount-video','mount-voxel')))
+h=al.get('/devlab').get_data(as_text=True); ok("devlab page: Scratch panel + mode switch",all(x in h for x in ('sb3-panel','data-m="sb3"','/api/devlab/sb3/package','code-ui')))
+h=al.get('/games').get_data(as_text=True); ok("games page loads logic2 + games4 before the shared wrapper users",h.index('gamelogic2.js')<h.index('games4.js') and 'games3.js' in h)
+cfg=anon.get('/api/arcade/config').get_json()['games']; ok("arcade config: 18 games incl. all Games Pack 2 titles",len(cfg)==18 and all(k in cfg for k in ('helix','parkour','hoops','suika','balatro','survivors','hook','ninja','drift')))
+ok("admin: catalogue lists the new unlock items so prices are editable",all(i in str(boss.get('/api/admin/catalog').get_json()) for i in ('video_pro','wb_pro','poster_pro','voxel_pro','sb3_turbo','sb3_export','surv_speed','drift_fast')))
+users['alice']['created_at']=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=3)).isoformat(); boss.post('/api/admin/give-coins',json={"username":"alice","amount":800})
+ok("buying a Creator unlock through the normal endpoint works and is idempotent",al.post('/api/apps/unlock',json={"item":"video_pro"}).status_code==200 and al.post('/api/apps/unlock',json={"item":"video_pro"}).status_code==400 and users['alice']['bc_coins']==725)
+ok("engagement still works (quests + achievements + theme list)",al.get('/api/engage/quests').status_code==200 and al.get('/api/engage/achievements').status_code==200 and anon.get('/api/engage/themes').status_code==200)
+ok("static assets served",all(anon.get(f'/static/js/{f}').status_code==200 for f in ('creatorlogic.js','creator2.js','gamelogic2.js','games4.js','engage.js','avatar.js')))
+
+h=al.get('/apps').get_data(as_text=True); ok("apps page loads logic2 → apps3 → apps4 in order",h.index('appslogic2.js')<h.index('apps3.js')<h.index('apps4.js') and 'apps2.js' in h)
+ok("admin page has the Apps Pack 2 settings section",'Apps Pack 2 settings' in boss.get('/admin').get_data(as_text=True) and boss.get('/api/admin/appsx').status_code==200)
+ok("static: apps scripts served",all(anon.get(f'/static/js/{f}').status_code==200 for f in ('appslogic2.js','apps3.js','apps4.js')))

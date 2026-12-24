@@ -1,0 +1,7 @@
+{
+  "name": "bchat-sb3-packager",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Server-side Scratch .sb3 -> single HTML packaging for BC DevLab (uses the official TurboWarp packager, MPL-2.0).",
+  "dependencies": { "@turbowarp/packager": "3.14.0" }
+}

@@ -1,0 +1,12 @@
+const ROOT=require("path").resolve(__dirname,"..","..");
+const {JSDOM}=require("jsdom");const fs=require("fs");const dom=new JSDOM("<body></body>",{runScripts:"outside-only",pretendToBeVisual:true,url:"https://x.test/"});const w=dom.window;let pass=0;const ok=(n,c)=>{console.log((c?"PASS ":"FAIL ")+n);if(c)pass++;else process.exitCode=1};
+const calls=[];w.BCHAT={loggedIn:false};w.fetch=async(url,o)=>{calls.push([url,o&&o.body]);if(url.includes("status"))return{ok:true,json:async()=>({enabled:true,provider:"builtin"})};const b=JSON.parse(o.body);const q=b.messages.slice(-1)[0].content;
+ return q.includes("known")?{ok:true,json:async()=>({reply:"Here is the answer.",mode:"builtin",known:true,related:["Family linking","Games"]})}:{ok:false,json:async()=>({error:"slow down"})}};
+w.eval(fs.readFileSync(ROOT+"/static/js/ai.js","utf8"));w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
+(async()=>{await new Promise(r=>setTimeout(r,100));const d=w.document,fab=d.getElementById("ai-fab");ok("floating assistant button appears for logged-out visitors",!!fab);fab.click();ok("panel opens, button hides",!d.getElementById("ai-panel").hidden&&fab.hidden);
+ ok("starter questions offered (incl. coins + games)",[...d.querySelectorAll("#ai-sugg button")].some(b=>/send coins/i.test(b.textContent))&&[...d.querySelectorAll("#ai-sugg button")].some(b=>/games/i.test(b.textContent)));
+ d.getElementById("ai-in").value="a known question";d.getElementById("ai-form").dispatchEvent(new w.Event("submit",{cancelable:true}));await new Promise(r=>setTimeout(r,100));
+ ok("reply shown + related-topic chips",/Here is the answer/.test(d.getElementById("ai-msgs").textContent)&&[...d.querySelectorAll("#ai-msgs .ai-sugg button")].map(b=>b.textContent).join()==="Family linking,Games");
+ d.querySelector("#ai-msgs .ai-sugg button").click();await new Promise(r=>setTimeout(r,100));ok("clicking a related chip asks that question",calls.some(c=>c[1]&&c[1].includes("Family linking")));
+ d.getElementById("ai-in").value="boom";d.getElementById("ai-form").dispatchEvent(new w.Event("submit",{cancelable:true}));await new Promise(r=>setTimeout(r,100));ok("errors (e.g. rate limit) are shown politely",/slow down/.test(d.getElementById("ai-msgs").textContent));
+ ok("no 'AI model isn't switched on' notice any more",!/isn't switched on/.test(d.getElementById("ai-msgs").textContent));console.log(pass+" widget checks passed");process.exit(process.exitCode||0)})();

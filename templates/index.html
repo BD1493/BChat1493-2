@@ -1,0 +1,57 @@
+{% extends "_base.html" %}
+{% block title %}B-Chat1493 — Encrypted Real-Time Chat{% endblock %}
+{% block content %}
+<div id="banner-strip" class="banner-strip" hidden></div>
+<section class="hero">
+  <h1>B-Chat1493</h1>
+  <p>A futuristic, encrypted space for public rooms, private chats, forums, friends, games, and more.</p>
+  {% if not user %}
+  <div class="tabs" id="auth-tabs"><button data-tab="signup" class="is-active">Sign Up</button><button data-tab="login">Log In</button></div>
+  <div class="glass-panel form-panel" id="tab-signup"><p class="form-note">New here?</p><a href="{{ url_for('signup.signup_page') }}" class="btn btn--primary">Go to Signup</a></div>
+  <div class="glass-panel form-panel" id="tab-login" hidden><p class="form-note">Already have an account?</p><a href="{{ url_for('login.login_page') }}" class="btn btn--primary">Go to Login</a></div>
+  {% else %}
+  <div class="card-grid">
+    <div class="glass-panel card"><h3>Public Room</h3><a class="btn btn--primary" href="{{ url_for('pchat.pchat_page') }}">Join Public Room</a></div>
+    <div class="glass-panel card"><h3>Private Chat</h3><a class="btn btn--primary" href="{{ url_for('prchat.prchat_page') }}">Open Private Chat</a></div>
+    <div class="glass-panel card"><h3>Forums</h3><a class="btn btn--ghost" href="{{ url_for('forums.forums_index') }}">Browse Forums</a></div>
+    <div class="glass-panel card"><h3>Dashboard</h3><a class="btn btn--ghost" href="{{ url_for('dashboard.dashboard_page') }}">Open Dashboard</a></div>
+  </div>
+  {% endif %}
+</section>
+<section class="card-grid" style="max-width:1000px;margin:0 auto 24px">
+  {% if has_feature('streamhub') %}<a class="glass-panel hub-tile" href="/streaming"><span class="hub-icon">📺</span><strong>BC StreamHub</strong><div class="form-note">TV · films · shorts</div></a>{% endif %}
+  {% if has_feature('videos') %}<a class="glass-panel hub-tile" href="/videos"><span class="hub-icon">▶</span><strong>BC Videos</strong><div class="form-note">Videos · Shorts · comments</div></a>{% endif %}
+  {% if has_feature('soundstation') %}<a class="glass-panel hub-tile" href="/music"><span class="hub-icon">🎧</span><strong>BC SoundStation</strong><div class="form-note">Radio · Audius · visualizer</div></a>{% endif %}
+  {% if has_feature('reading') %}<a class="glass-panel hub-tile" href="/reading"><span class="hub-icon">📖</span><strong>Reading &amp; Studying</strong><div class="form-note">Books · EPUB · study apps</div></a>{% endif %}
+  {% if has_feature('creator') %}<a class="glass-panel hub-tile" href="/creator"><span class="hub-icon">🎨</span><strong>BC Creator Studio</strong><div class="form-note">Record · draw · make beats</div></a>{% endif %}
+  {% if has_feature('devlab') %}<a class="glass-panel hub-tile" href="/devlab"><span class="hub-icon">💻</span><strong>BC DevLab</strong><div class="form-note">Code editor · live preview</div></a>{% endif %}
+  {% if has_feature('games') %}<a class="glass-panel hub-tile" href="/games"><span class="hub-icon">🎮</span><strong>Games &amp; Arcade</strong><div class="form-note">Play · win coins · leaderboards</div></a>{% endif %}
+</section>
+<section class="glass-panel card" style="max-width:760px;margin:0 auto 24px"><h3>📰 Latest news</h3><div id="home-news" class="form-note">Loading…</div><a class="btn btn--ghost btn--small" href="/news">All news, surveys &amp; forms</a></section>
+<section class="glass-panel card" style="max-width:520px;margin:0 auto 28px;text-align:center">
+  <h3>Enjoying B-Chat1493?</h3>
+  <a href="https://www.trustpilot.com/evaluate/your-domain-here" target="_blank" rel="noopener" class="btn btn--ghost">⭐ Review us on Trustpilot</a>
+  <p class="form-note" style="margin-top:6px">Replace this link with your real Trustpilot page once claimed.</p>
+</section>
+{% if user %}
+<section id="referral-card" class="glass-panel card" style="max-width:520px;margin:0 auto 28px;text-align:center">
+  <h3>Your Shareable Referral Card</h3>
+  <div class="referral-card"><img src="{{ url_for('static', filename='images/logo.png') }}" alt=""><h2>B-Chat1493</h2>
+    <p>Encrypted chat. Real community. Real fun.</p><p>bchat1493.onrender.com</p><p>Referral code: <code>{{ user.username }}</code></p></div>
+  <p class="form-note" style="margin-top:10px">Screenshot or long-press to save and share. You both get 10 BC Coins when a friend signs up with your code.</p>
+</section>
+{% endif %}
+<section class="glass-panel card" style="max-width:520px;margin:0 auto 28px"><h3>Find a User</h3>
+  <div class="field"><input id="user-search-input" placeholder="Search by username…"></div><div id="user-search-results" class="form-note"></div></section>
+<section style="max-width:720px;margin:0 auto"><h3>Reviews</h3>
+  {% if user %}<form id="review-form" class="glass-panel form-panel">
+    <div class="field"><label for="review-text">Your review</label><textarea id="review-text" name="text" rows="3" required></textarea></div>
+    <div class="field"><label for="review-rating">Rating (1-5)</label><select id="review-rating" name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div>
+    <div class="form-error"></div><button type="submit" class="btn btn--primary">Post Review</button></form>
+  {% else %}<p class="form-note">Log in to leave a review.</p>{% endif %}
+  <div id="reviews-list" class="card-grid"></div></section>
+{% endblock %}
+{% block extra_scripts %}<script>
+fetch('/api/news').then(r=>r.json()).then(d=>{const e=document.getElementById('home-news');e.innerHTML=d.news.slice(0,4).map(n=>`<div style="margin:6px 0"><strong>${BChatPass.esc(n.title)}</strong><br><span class="form-note">${BChatPass.esc((n.body||'').slice(0,110))}</span></div>`).join('')||'Nothing yet.'}).catch(()=>{});
+document.querySelectorAll('#auth-tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#auth-tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');
+document.getElementById('tab-signup').hidden=b.dataset.tab!=='signup';document.getElementById('tab-login').hidden=b.dataset.tab!=='login'}));</script>{% endblock %}

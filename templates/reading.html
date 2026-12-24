@@ -1,0 +1,81 @@
+{% extends "_base.html" %}
+{% block title %}Reading — B-Chat1493{% endblock %}
+{% block content %}
+<h2>📖 Reading</h2>
+<p class="form-note">Free public-domain books from Project Gutenberg, books picked by the admin, or your own text file (opened locally, never uploaded).</p>
+<div class="reader-wrap">
+  <aside>
+    <div class="tab-bar" id="tabs"><button data-tab="search" class="is-active">Gutenberg</button><button data-tab="library">Library</button><button data-tab="ol">Open Library</button><button data-tab="mine">My file</button><a class="btn btn--gold btn--small" href="/bookstore">📚 Store</a></div>
+    <div class="chip-row" id="topics"></div>
+    <div class="tab-panel is-active" id="tab-search"><form id="bs-form" style="display:flex;gap:6px;margin-bottom:8px"><input id="bs-q" placeholder="Title or author…" style="flex:1"><button class="btn btn--primary btn--small">Go</button></form><div id="recent"></div><div id="list-search"></div><button class="btn btn--ghost btn--small" id="more" hidden>More</button></div>
+    <div class="tab-panel" id="tab-library"><div id="list-library"></div></div>
+    <div class="tab-panel" id="tab-ol"><form id="ol-form" style="display:flex;gap:6px;margin-bottom:8px"><input id="ol-q" placeholder="Title or author…" style="flex:1"><button class="btn btn--primary btn--small">Go</button></form><div id="list-ol"></div></div>
+    <div class="tab-panel" id="tab-mine"><p class="form-note">Open a .txt, .md or .html file from your device.</p><input type="file" id="local-file" accept=".txt,.md,.html,.htm,text/plain,text/html"></div>
+  </aside>
+  <section>
+    <div class="glass-panel card" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <strong id="book-title" style="flex:1;min-width:160px">Pick a book to start</strong>
+      <button class="btn btn--ghost btn--small" id="a-minus">A−</button><button class="btn btn--ghost btn--small" id="a-plus">A+</button>
+      <select id="theme"><option value="">Dark</option><option value="sepia">Sepia</option><option value="light">Light</option></select>
+      <button class="btn btn--ghost btn--small" id="tts">🔊 Read aloud</button>
+    </div>
+    <div class="glass-panel reader" id="reader">Search for a book on the left, or open one from the Library.</div>
+    <div class="glass-panel card" style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center">
+      <button class="btn btn--ghost btn--small" id="prev">← Prev</button><span id="pageinfo" class="form-note">—</span><input id="jump" type="number" min="1" style="width:80px" placeholder="Page"><button class="btn btn--ghost btn--small" id="go">Go</button><button class="btn btn--ghost btn--small" id="next">Next →</button>
+    </div>
+    <div id="together" style="margin-top:14px"></div>
+  </section>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/epub.js/0.3.88/epub.min.js"></script><script src="{{ url_for('static', filename='js/together.js') }}"></script>
+<script>
+const $=i=>document.getElementById(i),esc=t=>{const d=document.createElement('div');d.textContent=t==null?'':t;return d.innerHTML};
+const TOPICS=['fiction','adventure','science','philosophy','poetry','history','children','mystery','romance','horror','drama','education'];
+let book=null,topic='',tab='search',pageNo=1,fs=+(localStorage.getItem('bchat_fs')||18),applyingRemote=false,spage=1;
+const recentKey='bchat_read_recent';
+$('reader').style.fontSize=fs+'px';$('theme').value=localStorage.getItem('bchat_rtheme')||'';applyTheme();
+function applyTheme(){const t=$('theme').value;$('reader').className='glass-panel reader'+(t?' reader--'+t:'');localStorage.setItem('bchat_rtheme',t)}
+$('theme').onchange=applyTheme;$('a-plus').onclick=()=>{fs=Math.min(30,fs+2);$('reader').style.fontSize=fs+'px';localStorage.setItem('bchat_fs',fs)};$('a-minus').onclick=()=>{fs=Math.max(12,fs-2);$('reader').style.fontSize=fs+'px';localStorage.setItem('bchat_fs',fs)};
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('is-active'));tab=b.dataset.tab;$('tab-'+tab).classList.add('is-active');if(tab==='library')loadLib()});
+function topics(){$('topics').innerHTML=`<span class="chip ${topic?'':'is-active'}" data-t="">all</span>`+TOPICS.map(t=>`<span class="chip ${topic===t?'is-active':''}" data-t="${t}">${t}</span>`).join('');
+ $('topics').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{topic=c.dataset.t;topics();if(tab==='library')loadLib();else{spage=1;search(true)}})}
+function card(b,src){return `<div class="book-card">${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy">`:'<img alt="">'}<div style="flex:1;min-width:0"><div class="track__title">${esc(b.title)}</div><div class="form-note">${esc((b.authors||[b.author]||[]).filter(Boolean).join(', '))}</div></div><button class="btn btn--primary btn--small" onclick="openBook('${src}','${b.id}','${esc(b.title).replace(/'/g,"&#39;")}')">Read</button>${src==='gutenberg'?` <button class="btn btn--ghost btn--small" onclick="openEpub('${b.id}','${esc(b.title).replace(/'/g,"&#39;")}')">EPUB</button>`:''}</div></div>`}
+async function search(reset){const q=$('bs-q').value.trim();const r=await fetch(`/api/books/search?q=${encodeURIComponent(q)}&topic=${encodeURIComponent(topic)}&page=${spage}`);const d=await r.json();
+ if(r.status===402||r.status===401){BChatPass.lock($('list-search'),d);return}if(!r.ok){$('list-search').innerHTML=`<p class="form-error">${esc(d.error||'Catalogue unavailable.')}</p>`;return}
+ const html=d.books.map(b=>card(b,'gutenberg')).join('')||'<p class="form-note">No books found.</p>';$('list-search').innerHTML=reset?html:$('list-search').innerHTML+html;$('more').hidden=!d.has_next}
+$('bs-form').onsubmit=e=>{e.preventDefault();spage=1;search(true)};$('more').onclick=()=>{spage++;search(false)};
+async function loadLib(){const d=await (await fetch('/api/library/books'+(topic?'?tag='+encodeURIComponent(topic):''))).json();
+ $('list-library').innerHTML=(d.books||[]).map(b=>card({id:b.id,title:b.title,author:b.author},'catalog')).join('')||'<p class="form-note">The admin hasn’t added any library books yet.</p>'}
+function recent(){const r=JSON.parse(localStorage.getItem(recentKey)||'[]');$('recent').innerHTML=r.length?'<h4>Continue reading</h4>'+r.map(x=>`<div class="book-card"><div style="flex:1"><div class="track__title">${esc(x.title)}</div><div class="form-note">page ${x.page}</div></div><button class="btn btn--ghost btn--small" onclick="openBook('${x.source}','${x.id}','${esc(x.title).replace(/'/g,"&#39;")}',${x.page})">Resume</button></div>`).join(''):''}
+function remember(){if(!book||book.source==='local')return;let r=JSON.parse(localStorage.getItem(recentKey)||'[]').filter(x=>!(x.source===book.source&&x.id===book.id));r.unshift({source:book.source,id:book.id,title:book.title,page:pageNo});localStorage.setItem(recentKey,JSON.stringify(r.slice(0,6)))}
+async function openBook(source,id,title,page){speechSynthesis.cancel();const saved=JSON.parse(localStorage.getItem(recentKey)||'[]').find(x=>x.source===source&&x.id===String(id));await showPage(source,id,page||(saved&&saved.page)||1,true)}
+async function showPage(source,id,p,fresh){$('reader').textContent='Loading…';const r=await fetch(`/api/books/${source}/${id}/page?p=${p}`);const d=await r.json();
+ if(r.status===402||r.status===401){BChatPass.lock($('reader'),d);return}if(!r.ok){$('reader').textContent=d.error||'Couldn’t load that book.';return}
+ book={source,id:String(id),title:d.title,pages:d.pages};pageNo=d.page;$('reader').textContent=d.text;window.__pageText=d.text;$('book-title').textContent=d.title;$('pageinfo').textContent=`Page ${d.page} of ${d.pages}`;$('jump').max=d.pages;$('reader').scrollIntoView({behavior:'smooth',block:'start'});
+ remember();recent();window.BChatEngage&&BChatEngage.event('read_book');if(!applyingRemote&&window.BChatTogether)BChatTogether.broadcast({mode:'reading',source,id:String(id),title:d.title,page:d.page})}
+function go(n){if(!book)return;n=Math.max(1,Math.min(book.pages,n));speechSynthesis.cancel();if(book.source==='local'){localPage(n)}else showPage(book.source,book.id,n)}
+$('prev').onclick=()=>go(pageNo-1);$('next').onclick=()=>go(pageNo+1);$('go').onclick=()=>go(+$('jump').value||1);
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowRight')go(pageNo+1);if(e.key==='ArrowLeft')go(pageNo-1)});
+// local file (never uploaded)
+let localPages=[];function paginate(t,size=3200){const out=[];let cur='';for(let p of t.replace(/\r\n?/g,'\n').split(/\n\s*\n/)){p=p.replace(/\s*\n\s*/g,' ').trim();if(!p)continue;while(p.length>size){const cut=p.lastIndexOf(' ',size)||size;if(cur){out.push(cur);cur=''}out.push(p.slice(0,cut));p=p.slice(cut).trim()}if(cur&&cur.length+p.length+2>size){out.push(cur);cur=p}else cur=cur?cur+'\n\n'+p:p}if(cur)out.push(cur);return out.length?out:['(empty file)']}
+function localPage(n){pageNo=n;$('reader').textContent=localPages[n-1];window.__pageText=localPages[n-1];$('pageinfo').textContent=`Page ${n} of ${localPages.length}`}
+$('local-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{let t=String(rd.result);if(/\.html?$/i.test(f.name))t=t.replace(/<(script|style)[\s\S]*?<\/\1>/gi,'').replace(/<br\s*\/?>|<\/p>/gi,'\n\n').replace(/<[^>]+>/g,'');
+ localPages=paginate(t);book={source:'local',id:f.name,title:f.name,pages:localPages.length};$('book-title').textContent=f.name+' (on this device)';$('jump').max=localPages.length;localPage(1)};rd.readAsText(f)};
+// read aloud (browser voice, local)
+$('tts').onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();$('tts').textContent='🔊 Read aloud';return}if(!window.__pageText)return;const u=new SpeechSynthesisUtterance(window.__pageText);u.onend=()=>{$('tts').textContent='🔊 Read aloud'};speechSynthesis.speak(u);$('tts').textContent='⏹ Stop'};
+// together + AI
+window.BChatAIContext=()=>({kind:'reading',title:book?book.title:'no book open',text:window.__pageText||''});
+BChatTogether.mount($('together'),{page:'reading',context:window.BChatAIContext,quick:['Summarize this page','Key words','Names on this page','Hard words','Reading time'],
+ apply:async st=>{if(st.mode!=='reading'||!st.id||st.source==='local')return;applyingRemote=true;try{if(!book||book.source!==st.source||book.id!==String(st.id))await showPage(st.source,st.id,st.page||1);else if(pageNo!==st.page)await showPage(st.source,st.id,st.page)}finally{applyingRemote=false}}});
+
+// ---- Open Library (Reader pass) ----
+$('ol-form').onsubmit=async e=>{e.preventDefault();const el=$('list-ol');const r=await BChatPass.api('/api/openlibrary/search?q='+encodeURIComponent($('ol-q').value),{},el);if(r.locked)return;if(!r.ok){el.innerHTML=`<p class="form-error">${esc(r.data.error||'Open Library is unavailable.')}</p>`;return}
+ el.innerHTML=r.data.books.map(b=>`<div class="book-card">${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy">`:'<img alt="">'}<div style="flex:1;min-width:0"><div class="track__title">${esc(b.title)}</div><div class="form-note">${esc((b.authors||[]).join(', '))} ${b.year||''}</div></div>${b.read_id?`<button class="btn btn--primary btn--small" onclick="readIA('${b.read_id}','${esc(b.title).replace(/'/g,'&#39;')}')">Read</button>`:''}${b.borrow_url?` <a class="btn btn--ghost btn--small" href="${esc(b.borrow_url)}" target="_blank" rel="noopener">Info</a>`:''}</div>`).join('')||'<p class="form-note">No results.</p>'};
+function readIA(id,title){book=null;$('book-title').textContent=title+' (Internet Archive)';$('reader').className='glass-panel reader';$('reader').innerHTML=`<iframe src="https://archive.org/embed/${encodeURIComponent(id)}" style="width:100%;height:72vh;border:0;background:#fff" allowfullscreen></iframe>`;$('reader').scrollIntoView({behavior:'smooth'})}
+// ---- EPUB reader (ePUB.js) + EPUB download ----
+let erend=null;async function openEpub(id,title){const r=await fetch(`/api/books/gutenberg/${id}/epub`);if(r.status===402||r.status===401){BChatPass.lock($('reader'),await r.json());return}if(!r.ok){alert((await r.json()).error||'No EPUB available.');return}
+ const buf=await r.arrayBuffer();$('book-title').textContent=title+' (EPUB)';$('reader').className='glass-panel reader';$('reader').style.whiteSpace='normal';$('reader').innerHTML=`<div id="epub-area" style="background:#fff;color:#000;height:70vh"></div><div style="text-align:center;margin-top:8px"><button class="btn btn--ghost btn--small" id="ep-prev">← Prev</button> <button class="btn btn--ghost btn--small" id="ep-next">Next →</button> <a class="btn btn--gold btn--small" href="/api/books/gutenberg/${id}/epub?download=1">⬇ Download EPUB</a></div>`;
+ if(erend)try{erend.destroy()}catch(e){}erend=ePub(buf).renderTo('epub-area',{width:'100%',height:'70vh',flow:'paginated'});erend.display();window.BChatEngage&&BChatEngage.event('read_book');$('ep-prev').onclick=()=>erend.prev();$('ep-next').onclick=()=>erend.next();window.__pageText='';$('reader').scrollIntoView({behavior:'smooth'})}
+topics();recent();search(true);
+</script>{% endblock %}

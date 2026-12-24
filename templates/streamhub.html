@@ -1,0 +1,64 @@
+{% extends "_base.html" %}
+{% block title %}BC StreamHub — B-Chat1493{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.10.0/video-js.min.css">
+<h2>📺 BC StreamHub</h2>
+<p class="form-note">Live TV from public playlists · free &amp; public-domain films · YouTube's official free-movie channels. Passes are paid in BC Coins (no real money). We link to third-party streams — we don't host them, and some won't play in browsers. Looking for videos and Shorts? Open <a href="/videos">BC Videos</a>.</p>
+<div class="tab-bar" id="tabs"><button data-tab="tv" class="is-active">📡 Live TV</button><button data-tab="movies">🎞️ Movies</button><button data-tab="yt">▶ Free films on YouTube</button><a class="btn btn--gold btn--small" href="/videos" style="margin-left:8px">▶ BC Videos</a><button data-tab="search">🔎 Search</button></div>
+<div id="ad-top" class="ad-slot" hidden></div>
+<section id="player-box" class="vid-wrap" hidden>
+  <video id="vp" class="video-js vjs-neon vjs-big-play-centered" controls preload="auto" playsinline></video>
+  <div class="glass-panel card" style="margin-top:8px"><strong id="now"></strong><p id="meta" class="form-note"></p>
+    <div id="perr" class="form-error" hidden>⚠️ This stream didn't load. Many channels block browsers or are offline — try another.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn--ghost btn--small" id="report-btn" hidden>🚩 Report channel</button><a class="btn btn--gold btn--small" id="dl-btn" hidden target="_blank" rel="noopener">⬇ Download</a><button class="btn btn--ghost btn--small" id="refund-btn">💸 Not working? Request a pass refund</button></div></div>
+  <div id="ad-under" class="ad-slot" hidden></div>
+</section>
+<div class="tab-panel is-active" id="tab-tv"><section class="glass-panel admin-section">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="tv-src"></select><select id="tv-grp"><option value="">All groups</option></select><input id="tv-q" placeholder="Search channels…" style="flex:1;min-width:160px"></div><div id="tv-list" class="ch-grid"></div><button id="tv-more" class="btn btn--ghost btn--small" hidden style="margin-top:10px">More</button></section></div>
+<div class="tab-panel" id="tab-movies"><section class="glass-panel admin-section">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="mv-col"></select><input id="mv-q" placeholder="Search Internet Archive films…" style="flex:1;min-width:160px"><button class="btn btn--primary btn--small" id="mv-go">Search</button></div><div id="mv-list" class="mv-grid"></div><button id="mv-more" class="btn btn--ghost btn--small" hidden style="margin-top:10px">More</button></section></div>
+<div class="tab-panel" id="tab-yt"><section class="glass-panel admin-section"><p class="form-note">These play in YouTube's own player, ads included. Free for everyone — no pass needed.</p><div id="yt-list" class="mv-grid"></div><iframe id="yt-frame" style="width:100%;max-width:960px;aspect-ratio:16/9;border:0;border-radius:12px;display:none;margin:12px auto" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></section></div>
+<div class="tab-panel" id="tab-search"><section class="glass-panel admin-section"><form id="s-form" style="display:flex;gap:8px;margin-bottom:10px"><input id="s-q" placeholder="Search TV channels and movies…" style="flex:1"><button class="btn btn--primary btn--small">Search</button></form><div id="s-out"></div></section></div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.10.0/video.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),A=BChatPass.api,esc=BChatPass.esc;let vjs=null,cur=null,tvPage=1,mvPage=1;
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('is-active'));$('tab-'+b.dataset.tab).classList.add('is-active');({tv:()=>$('tv-list').innerHTML||loadTV(true),movies:()=>$('mv-list').innerHTML||loadMovies(true),yt:loadYT}[b.dataset.tab]||(()=>{}))()});
+function player(){if(!vjs&&window.videojs){vjs=videojs('vp',{fluid:true});vjs.on('error',()=>{$('perr').hidden=false})}return vjs}
+function play(src,type,title,meta,opts){opts=opts||{};const p=player();if(!p){alert('The video player failed to load.');return}$('perr').hidden=true;$('player-box').hidden=false;$('now').textContent=title;$('meta').textContent=meta||'';$('report-btn').hidden=!opts.channel;cur=opts.channel||null;
+ const d=$('dl-btn');d.hidden=!opts.download;if(opts.download)d.href=opts.download;p.pause();p.src({src,type});p.play().catch(()=>{});window.BChatEngage&&BChatEngage.event('watched_video');$('player-box').scrollIntoView({behavior:'smooth'});BChatPass.adSlot($('ad-top'));BChatPass.adSlot($('ad-under'))}
+const typeOf=u=>/\.mp4(\?|$)/i.test(u)?'video/mp4':'application/x-mpegURL';
+// ---- TV ----
+async function sources(){const d=await (await fetch('/api/tv/sources')).json();$('tv-src').innerHTML=d.sources.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+async function loadTV(reset){if(reset){tvPage=1;$('tv-list').innerHTML=''}const r=await A(`/api/tv/channels?source=${$('tv-src').value}&q=${encodeURIComponent($('tv-q').value)}&group=${encodeURIComponent($('tv-grp').value)}&page=${tvPage}`,{},$('tv-list'));if(r.locked)return;
+ if(!r.ok){$('tv-list').innerHTML=`<p class="form-error">${esc(r.data.error||'Could not load channels.')}</p>`;return}
+ if(reset&&r.data.groups){const g=$('tv-grp').value;$('tv-grp').innerHTML='<option value="">All groups</option>'+r.data.groups.map(x=>`<option ${x===g?'selected':''}>${esc(x)}</option>`).join('')}
+ $('tv-list').insertAdjacentHTML('beforeend',r.data.channels.map(c=>`<div class="ch" data-u="${esc(c.url)}" data-i="${c.id}" data-n="${esc(c.name)}">${c.logo?`<img src="${esc(c.logo)}" alt="" loading="lazy" onerror="this.style.display='none'">`:'<div style="font-size:2rem">📺</div>'}<div>${esc(c.name)}</div><div class="form-note">${esc(c.group)}</div></div>`).join('')||(reset?'<p class="form-note">No channels found.</p>':''));$('tv-more').hidden=!r.data.has_more;
+ document.querySelectorAll('#tv-list .ch').forEach(el=>el.onclick=()=>play(el.dataset.u,typeOf(el.dataset.u),el.dataset.n,'Live TV',{channel:{id:el.dataset.i,name:el.dataset.n}}))}
+$('tv-src').onchange=()=>{$('tv-grp').value='';loadTV(true)};$('tv-grp').onchange=()=>loadTV(true);let tq;$('tv-q').oninput=()=>{clearTimeout(tq);tq=setTimeout(()=>loadTV(true),300)};$('tv-more').onclick=()=>{tvPage++;loadTV(false)};
+$('report-btn').onclick=async()=>{if(!cur)return;const r=await fetch('/api/tv/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cur)});alert(r.ok?'Thanks — reported. Channels with several reports are hidden automatically.':'Log in to report a channel.')};
+// ---- movies ----
+async function cols(){const d=await (await fetch('/api/movies/collections')).json();$('mv-col').innerHTML=Object.entries(d.collections).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}
+async function loadMovies(reset){if(reset){mvPage=1;$('mv-list').innerHTML=''}const r=await A(`/api/movies/search?collection=${$('mv-col').value}&q=${encodeURIComponent($('mv-q').value)}&page=${mvPage}`,{},$('mv-list'));if(r.locked)return;if(!r.ok){$('mv-list').innerHTML=`<p class="form-error">${esc(r.data.error||'Could not load.')}</p>`;return}
+ $('mv-list').insertAdjacentHTML('beforeend',r.data.movies.map(m=>`<div class="mv" data-id="${m.id}"><img src="${esc(m.poster)}" alt="" loading="lazy"><div>${esc(m.title)} <span class="form-note">${m.year||''}</span></div></div>`).join('')||(reset?'<p class="form-note">No films found.</p>':''));$('mv-more').hidden=!r.data.has_more;
+ document.querySelectorAll('#mv-list .mv').forEach(el=>el.onclick=()=>openMovie(el.dataset.id))}
+async function openMovie(id){const r=await A('/api/movies/'+id,{},$('mv-list'));if(r.locked||!r.ok){if(!r.locked)alert(r.data.error||'Could not open this film.');return}const m=r.data;
+ play(m.src,'video/mp4',m.title,(m.year?m.year+' · ':'')+(m.license?'License: '+m.license:'Internet Archive'),{download:m.download});$('meta').innerHTML=`${esc(m.year||'')} · <a href="${esc(m.page)}" target="_blank" rel="noopener">Internet Archive page</a>${m.license?` · <a href="${esc(m.license)}" target="_blank" rel="noopener">licence</a>`:''}<br>${esc((m.description||'').replace(/<[^>]+>/g,'').slice(0,300))}`}
+$('mv-go').onclick=()=>loadMovies(true);$('mv-col').onchange=()=>loadMovies(true);$('mv-more').onclick=()=>{mvPage++;loadMovies(false)};
+// ---- YouTube (free, YouTube's ads) ----
+async function loadYT(){const d=await (await fetch('/api/movies/youtube')).json();$('yt-list').innerHTML=d.movies.map(m=>`<div class="mv" data-v="${m.video_id}"><img src="https://i.ytimg.com/vi/${m.video_id}/hqdefault.jpg" alt="" loading="lazy" style="aspect-ratio:16/9"><div>${esc(m.title)}<div class="form-note">${esc(m.source)} ${esc(m.year)}</div></div></div>`).join('')||'<p class="form-note">The admin hasn\'t added any YouTube films yet.</p>';
+ document.querySelectorAll('#yt-list .mv').forEach(el=>el.onclick=()=>{const f=$('yt-frame');f.style.display='block';f.src='https://www.youtube.com/embed/'+el.dataset.v+'?rel=0';f.scrollIntoView({behavior:'smooth'})})}
+// ---- search ----
+$('s-form').onsubmit=async e=>{e.preventDefault();const q=$('s-q').value.trim();if(q.length<2)return;const d=await (await fetch('/api/streaming/search?q='+encodeURIComponent(q))).json();const out=$('s-out');
+ const found=d.tv.length+d.movies.length+d.youtube.length;out.innerHTML=(d.locked&&d.locked.length?`<p class="form-note">🔒 Locked (need a pass): ${d.locked.map(x=>({tv:'TV',movies:'Movies'}[x])).join(', ')}</p>`:'')+
+ (d.tv.length?'<h4>Live TV</h4><div class="ch-grid">'+d.tv.map(c=>`<div class="ch" data-u="${esc(c.url)}" data-n="${esc(c.name)}" data-i="${c.id}"><div>${esc(c.name)}</div><div class="form-note">${esc(c.group)}</div></div>`).join('')+'</div>':'')+
+ (d.movies.length?'<h4>Movies</h4><div class="mv-grid">'+d.movies.map(m=>`<div class="mv" data-id="${m.id}"><img src="${esc(m.poster)}" alt=""><div>${esc(m.title)}</div></div>`).join('')+'</div>':'')+
+ (d.youtube.length?'<h4>Free on YouTube</h4><div class="mv-grid">'+d.youtube.map(m=>`<div class="mv" data-v="${m.video_id}"><img src="https://i.ytimg.com/vi/${m.video_id}/hqdefault.jpg" alt=""><div>${esc(m.title)}</div></div>`).join('')+'</div>':'')+(found?'':'<p class="form-note">Nothing found.</p>');
+ out.querySelectorAll('.ch').forEach(el=>el.onclick=()=>play(el.dataset.u,typeOf(el.dataset.u),el.dataset.n,'Live TV',{channel:{id:el.dataset.i,name:el.dataset.n}}));out.querySelectorAll('.mv[data-id]').forEach(el=>el.onclick=()=>openMovie(el.dataset.id));out.querySelectorAll('.mv[data-v]').forEach(el=>el.onclick=()=>{document.querySelector('[data-tab=yt]').click();setTimeout(()=>{const f=$('yt-frame');f.style.display='block';f.src='https://www.youtube.com/embed/'+el.dataset.v},50)})};
+// ---- refund helper ----
+$('refund-btn').onclick=async()=>{const d=await BChatPass.passes(),el=d.passes.filter(p=>p.refund_until);
+ const o=document.createElement('div');o.className='tos-overlay';o.innerHTML=`<div class="tos-modal glass-panel"><h3>Pass not working?</h3><p class="form-note">You can get a refund for a pass on the <strong>day you first bought it</strong> (24 hours, first purchase only). After that — or if it's still broken — email <a href="mailto:bdmovies1493@gmail.com">bdmovies1493@gmail.com</a> and the admin will fix it or refund you.</p>${el.length?el.map(p=>`<div class="member-row"><span>${esc(p.name)}<br><span class="form-note">refundable until ${new Date(p.refund_until).toLocaleString()}</span></span><button class="btn btn--danger btn--small" data-r="${p.id}">Refund 🪙${p.price}</button></div>`).join('')+'<div class="field"><input id="rf-why" placeholder="What went wrong? (optional)"></div>':'<p>You have no pass that is still refundable.</p>'}<div class="tos-modal__actions"><button class="btn btn--ghost" id="rf-x">Close</button></div></div>`;document.body.appendChild(o);o.querySelector('#rf-x').onclick=()=>o.remove();
+ o.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{if(!confirm('Refund this pass? You will lose access to it.'))return;const r=await BChatPass.refund(b.dataset.r,($('rf-why')||{}).value||'');alert(r.ok?`Refunded ${r.data.refunded} coins.`:r.data.error);if(r.ok){BChatPass.bust();location.reload()}})};
+sources().then(()=>loadTV(true));cols();BChatPass.adSlot($('ad-top'));
+</script>{% endblock %}

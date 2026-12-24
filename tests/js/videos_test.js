@@ -1,0 +1,27 @@
+const ROOT=require("path").resolve(__dirname,"..","..");
+const {JSDOM}=require("jsdom");const fs=require("fs");
+let html=fs.readFileSync(ROOT+"/templates/videos.html","utf8");const body=html.split("{% block content %}")[1].split("{% endblock %}")[0];const script=html.split("{% block extra_scripts %}<script>")[1].split("</script>")[0];
+const dom=new JSDOM("<body>"+body+"</body>",{runScripts:"outside-only",pretendToBeVisual:true,url:"https://x.test/"});const w=dom.window;let pass=0;const ok=(n,c)=>{console.log((c?"PASS ":"FAIL ")+n);if(c)pass++;else process.exitCode=1};const errs=[];w.addEventListener("error",e=>errs.push(e.message));
+w.BCHAT={loggedIn:true,username:"al"};w.BChatPass={esc:t=>{const d=w.document.createElement("div");d.textContent=t==null?"":t;return d.innerHTML}};w.alert=()=>{};w.confirm=()=>true;
+w.IntersectionObserver=class{constructor(cb){this.cb=cb}observe(el){this.cb([{target:el,isIntersecting:true}])}disconnect(){}};w.HTMLElement.prototype.scrollIntoView=()=>{};
+const V=(id,t)=>({id,title:t,channel:"Chan",thumb:"https://i/x.jpg",duration:65,views:10,description:"desc"});const sent=[];
+w.fetch=async(url,o)=>{sent.push([url,o&&o.method,o&&o.body]);const j=d=>({ok:true,status:200,json:async()=>d});
+ if(url.startsWith("/api/bcv/trending"))return j({videos:[V("AAAAAAAAAAA","Trend one")]});
+ if(url.startsWith("/api/bcv/search"))return j({videos:[V("BBBBBBBBBBB","Found it")],next:"T2"});
+ if(url.startsWith("/api/bcv/shorts"))return j({videos:[V("DDDDDDDDDDD","Short one")],topic:"gaming",topics:["gaming","music"]});
+ if(/\/api\/bcv\/video\/[A-Za-z0-9_-]{11}\/comments/.test(url)){if(o&&o.method==="POST")return j({success:true});return j({comments:[{id:"c1",user:"bob",text:"hello <b>x</b>",created_at:"2026-01-01T00:00:00Z",likes:2,liked:false,mine:true},{id:"c2",user:"al",text:"reply",parent:"c1",created_at:"2026-01-02T00:00:00Z",likes:0,liked:false,mine:false}],count:2})}
+ if(/\/vote$/.test(url))return j({likes:1,dislikes:0,my_vote:1,comments:2});
+ if(/\/api\/bcv\/video\//.test(url))return j({...V("AAAAAAAAAAA","Trend one"),likes:0,dislikes:0,my_vote:0,comments:0});
+ if(url==="/api/bcv/saved")return j({saved:[{id:"AAAAAAAAAAA",title:"Saved one",thumb:"https://i/x.jpg",channel:"C"}]});return j({})};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),$=i=>w.document.getElementById(i);
+w.eval(script);(async()=>{await sleep(150);ok("trending grid renders cards with duration",$("grid").querySelectorAll(".mv").length===1&&/1:05/.test($("grid").textContent));
+ $("grid").querySelector(".mv").click();await sleep(150);ok("opening a video uses the privacy embed (youtube-nocookie) + shows title",$("player").src.includes("youtube-nocookie.com/embed/AAAAAAAAAAA")&&$("w-title").textContent==="Trend one"&&!$("watch").hidden);
+ ok("'Open on YouTube' link present; honest about ads in the page text",$("w-yt").href.includes("youtube.com/watch?v=AAAAAAAAAAA")&&/may show ads/.test(w.document.body.textContent));
+ ok("comments are escaped (no HTML injection), replies nested, delete only on mine",!$("cm-box").innerHTML.includes("<b>x</b>")&&$("cm-box").querySelectorAll(".card").length===2&&$("cm-box").querySelectorAll(".del").length===1);
+ $("w-like").click();await sleep(100);ok("like button posts value 1 and updates the counter",sent.some(s=>/vote$/.test(s[0])&&JSON.parse(s[2]).value===1)&&$("w-like").querySelector("span").textContent==="1");
+ $("cm-box").querySelector(".ct").value="nice one";$("cm-box").querySelector(".cf").dispatchEvent(new w.Event("submit",{cancelable:true}));await sleep(100);ok("posting a comment sends the text",sent.some(s=>s[1]==="POST"&&/comments$/.test(s[0])&&JSON.parse(s[2]).text==="nice one"));
+ $("q").value="cats";$("sf").dispatchEvent(new w.Event("submit",{cancelable:true}));await sleep(150);ok("search shows results + load-more with the next token",$("grid").textContent.includes("Found it")&&!$("more").hidden);$("more").click();await sleep(100);ok("load more passes page_token",sent.some(s=>/page_token=T2/.test(s[0])));
+ w.document.querySelector('[data-tab=shorts]').click();await sleep(150);ok("Shorts tab: topic chips + a portrait slot that lazily mounts the embed",$("topics").querySelectorAll(".chip").length===2&&!!$("feed").querySelector("iframe")&&$("feed").querySelector("iframe").src.includes("youtube-nocookie.com/embed/DDDDDDDDDDD"));
+ w.document.querySelector('[data-tab=saved]').click();await sleep(150);ok("Saved tab lists saved videos",$("saved").textContent.includes("Saved one"));
+ w.fetch=async()=>({ok:false,status:501,json:async()=>({error:"x"})});w.document.querySelector('[data-tab=home]').click();await sleep(150);ok("not configured -> setup notice for the owner",!$("setup").hidden);
+ ok("no JS errors during the run",errs.length===0);console.log(pass+" BC Videos UI checks passed, errors: "+JSON.stringify(errs));process.exit(process.exitCode||0)})();

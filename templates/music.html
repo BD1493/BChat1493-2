@@ -1,0 +1,129 @@
+{% extends "_base.html" %}
+{% block title %}Music &amp; Radio — B-Chat1493{% endblock %}
+{% block content %}
+<h2>🎧 Music &amp; Radio</h2>
+<p class="form-note">Radio from radio-browser.info (incl. Icecast streams) · YouTube / YouTube Music links · your own files play straight from your device and are never uploaded.</p>
+<div id="chips" class="chip-row"></div>
+<div class="tab-bar" id="tabs">
+  <button data-tab="radio" class="is-active">📻 Radio</button><button data-tab="youtube">▶ YouTube Music</button><button data-tab="audius">🎵 Audius</button><button data-tab="jamendo">🎼 Jamendo</button><button data-tab="community">👥 Community</button><button data-tab="library">⭐ Library</button>
+  <button data-tab="files">💾 My Files</button><button data-tab="favs">❤ Favorites</button><button data-tab="lists">🎵 Playlists</button><button data-tab="queue">📃 Queue</button>
+</div>
+<div class="tab-panel is-active" id="tab-radio"><section class="glass-panel admin-section">
+  <form id="radio-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="radio-q" placeholder="Search stations (name)…" style="flex:1;min-width:180px"><button class="btn btn--primary btn--small" type="submit">Search</button></form>
+  <details class="collapsible"><summary>Add any Icecast / Shoutcast stream URL</summary><div class="collapsible-body"><form id="stream-form" style="display:flex;gap:8px;flex-wrap:wrap"><input id="stream-name" placeholder="Name (optional)"><input id="stream-url" placeholder="https://…/stream" style="flex:1;min-width:200px"><button class="btn btn--ghost btn--small">Play</button></form><p class="form-note">https streams only — browsers block http audio on https sites.</p></div></details>
+  <div id="list-radio"></div></section></div>
+<div class="tab-panel" id="tab-youtube"><section class="glass-panel admin-section">
+  <form id="yt-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="yt-url" placeholder="Paste a YouTube or YouTube Music link (song or playlist)…" style="flex:1;min-width:220px"><button class="btn btn--primary btn--small">Play</button></form>
+  <form id="yt-search-form" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="yt-q" placeholder="Search YouTube music…" style="flex:1;min-width:200px"><button class="btn btn--ghost btn--small">Search</button></form>
+  <div id="yt-box" class="yt-box" hidden></div><h4>Curated &amp; results</h4><div id="list-youtube"></div></section></div>
+<div class="tab-panel" id="tab-audius"><section class="glass-panel admin-section"><form id="au-form" style="display:flex;gap:8px;margin-bottom:10px"><input id="au-q" placeholder="Search Audius (artists, songs)… blank = trending" style="flex:1"><button class="btn btn--primary btn--small">Search</button></form><div id="list-audius"></div></section></div>
+<div class="tab-panel" id="tab-jamendo"><section class="glass-panel admin-section"><p class="form-note">Free Creative-Commons music from Jamendo. (Needs the owner to add JAMENDO_CLIENT_ID. Jamendo's free API is for non-commercial use.)</p><form id="jm-form" style="display:flex;gap:8px;margin-bottom:10px"><input id="jm-q" placeholder="Search Jamendo…" style="flex:1"><button class="btn btn--primary btn--small">Search</button></form><div id="list-jamendo"></div></section></div>
+<div class="tab-panel" id="tab-community"><section class="glass-panel admin-section"><div id="list-community"></div>
+  <details class="collapsible"><summary>📤 Upload your own track (admin-approved)</summary><div class="collapsible-body"><form id="tr-form"><div class="form-grid"><div class="field"><input id="tr-title" placeholder="Title" required maxlength="100"></div><div class="field"><input id="tr-artist" placeholder="Artist name" maxlength="80"></div></div><div class="field"><input id="tr-tags" placeholder="Tags: lofi, chill…"></div><div class="field"><input type="file" id="tr-file" accept="audio/mpeg,audio/ogg,audio/wav" required><span class="form-note">MP3/OGG/WAV, up to 12 MB.</span></div><label><input type="checkbox" id="tr-attest"> I made this music or have the rights to share it.</label><div class="form-error" id="tr-err"></div><button class="btn btn--primary btn--small">Submit for review</button></form></div></details></section></div>
+<div class="tab-panel" id="tab-library"><section class="glass-panel admin-section"><h4>Songs picked by the admin</h4><div id="list-library"></div></section></div>
+<div class="tab-panel" id="tab-files"><section class="glass-panel admin-section">
+  <p class="form-note">🔒 Files play directly from your computer/phone. Nothing is uploaded. Browsers don't remember local files between visits, so re-add them next time (they can't be saved in playlists).</p>
+  <input id="file-in" type="file" accept="audio/*" multiple> <button class="btn btn--ghost btn--small" id="files-play">Play all</button><div id="list-files"></div></section></div>
+<div class="tab-panel" id="tab-favs"><section class="glass-panel admin-section"><button class="btn btn--primary btn--small" id="favs-play">▶ Play all</button> <button class="btn btn--ghost btn--small" id="favs-shuf">🔀 Shuffle all</button><div id="list-favs"></div></section></div>
+<div class="tab-panel" id="tab-lists"><section class="glass-panel admin-section">
+  <form id="pl-form" style="display:flex;gap:8px;margin-bottom:10px"><input id="pl-name" placeholder="New playlist name" maxlength="40"><button class="btn btn--primary btn--small">Create</button></form>
+  <div id="pl-sel" style="margin-bottom:8px"></div><div id="list-lists"></div></section></div>
+<div class="tab-panel" id="tab-queue"><section class="glass-panel admin-section"><div id="list-queue"></div></section></div>
+
+<div class="player-bar" id="player-bar">
+  <button id="pb-prev" title="Previous">⏮</button><button id="pb-pp" title="Play / pause">▶</button><button id="pb-next" title="Next">⏭</button>
+  <button id="pb-shuf" title="Shuffle">🔀</button><button id="pb-rep" title="Repeat">🔁</button>
+  <span class="pb-title" id="pb-title">Nothing playing</span>
+  <input id="pb-seek" type="range" min="0" max="100" value="0" style="width:160px" disabled><span class="form-note" id="pb-time"></span>
+  <button id="pb-fav" title="Favorite">❤</button><button id="pb-add" title="Add to playlist">➕</button>
+  <input id="pb-vol" type="range" min="0" max="1" step="0.05" value="0.8" style="width:90px" title="Volume">
+</div>
+<canvas id="viz" class="viz" width="900" height="90" hidden></canvas><p class="form-note" id="viz-note" hidden></p>
+<div id="together" style="margin-top:18px"></div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/musicstore.js') }}"></script><script src="{{ url_for('static', filename='js/player.js') }}"></script><script src="{{ url_for('static', filename='js/together.js') }}"></script>
+<script>
+const $=i=>document.getElementById(i),P=BChatPlayer,S=BChatStore,esc=t=>{const d=document.createElement('div');d.textContent=t==null?'':t;return d.innerHTML};
+const CHIPS=['phonk','lofi','news','jazz','rock','pop','hip hop','electronic','classical','talk','sports','relax'];
+let tag='',tab='radio',ytSearch=false;const L={radio:[],youtube:[],library:[],files:[],favs:[],lists:[],queue:[],audius:[],jamendo:[],community:[]};let curList='';
+const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
+function ytParse(u){try{const x=new URL(u),h=x.hostname.replace(/^www\./,'');if(!/(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(h))return null;let v=null;if(h==='youtu.be')v=x.pathname.slice(1,12);else if(x.searchParams.get('v'))v=x.searchParams.get('v');else{const m=x.pathname.match(/^\/(embed|shorts|live)\/([\w-]{11})/);if(m)v=m[2]}
+ const l=x.searchParams.get('list');if(v&&/^[\w-]{11}$/.test(v))return{kind:'youtube',videoId:v,listId:l,title:'YouTube track'};if(l)return{kind:'youtube',videoId:null,listId:l,title:'YouTube playlist'}}catch(e){}return null}
+async function ytTitle(src,url){try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url));if(r.ok){const d=await r.json();src.title=d.title;src.sub=d.author_name}}catch(e){}return src}
+function row(s,l,i){const now=P.state().source&&S.key(P.state().source)===S.key(s);const fav=s.kind!=='local'&&S.isFav(s);
+ return `<div class="track ${now?'track--now':''}" data-l="${l}" data-i="${i}">${s.favicon?`<img src="${esc(s.favicon)}" alt="" onerror="this.style.display='none'">`:''}<div class="track__main"><div class="track__title">${esc(s.title)}</div><div class="form-note">${esc(s.sub||s.kind)}</div></div>
+ <button class="t-play" title="Play">▶</button>${s.kind!=='local'?`<button class="t-fav ${fav?'is-on':''}" title="Favorite">${fav?'❤':'🤍'}</button><button class="t-add" title="Add to playlist">➕</button>`:''}${l==='lists'?'<button class="t-rm" title="Remove">✕</button>':''}</div>`}
+function render(l){const el=$('list-'+l);if(!el)return;el.innerHTML=L[l].map((s,i)=>row(s,l,i)).join('')||'<p class="form-note">Nothing here yet.</p>'}
+function renderAll(){Object.keys(L).forEach(render)}
+document.addEventListener('click',e=>{const t=e.target.closest('.track');if(!t)return;const l=t.dataset.l,i=+t.dataset.i,s=L[l][i];
+ if(e.target.closest('.t-play'))P.setQueue(L[l],i);
+ else if(e.target.closest('.t-fav')){S.toggleFav(s);L.favs=S.favs();renderAll()}
+ else if(e.target.closest('.t-add'))pickList(n=>{alert(S.addToPlaylist(n,s)?`Added to “${n}”.`:'Couldn’t add (playlist full?).');loadLists()})
+ else if(e.target.closest('.t-rm')){S.removeFromPlaylist(curList,i);loadLists()}});
+function pickList(cb){const lists=Object.keys(S.playlists());const o=document.createElement('div');o.className='tos-overlay';
+ o.innerHTML=`<div class="tos-modal glass-panel"><h3>Add to playlist</h3>${lists.map(n=>`<button class="btn btn--ghost btn--small pk" data-n="${esc(n)}" style="margin:3px">${esc(n)}</button>`).join('')||'<p class="form-note">No playlists yet.</p>'}
+ <div class="field" style="margin-top:12px"><input id="pk-new" placeholder="…or create a new playlist" maxlength="40"></div><div class="tos-modal__actions"><button class="btn btn--ghost" id="pk-x">Cancel</button><button class="btn btn--primary" id="pk-ok">Create &amp; add</button></div></div>`;
+ document.body.appendChild(o);o.querySelectorAll('.pk').forEach(b=>b.onclick=()=>{o.remove();cb(b.dataset.n)});$('pk-x').onclick=()=>o.remove();$('pk-ok').onclick=()=>{const n=$('pk-new').value.trim();if(n&&S.createPlaylist(n)){o.remove();cb(n)}}}
+// ---- tabs / chips ----
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('is-active'));tab=b.dataset.tab;$('tab-'+tab).classList.add('is-active');onTab()});
+function onTab(){if(tab==='audius')loadAudius();if(tab==='jamendo')loadJamendo();if(tab==='community')loadCommunity();if(tab==='radio')loadRadio();if(tab==='youtube')loadYT();if(tab==='library')loadLib();if(tab==='favs'){L.favs=S.favs();render('favs')}if(tab==='lists')loadLists();if(tab==='queue'){L.queue=P.queue();render('queue')}}
+function chips(extra){const all=[...new Set([...CHIPS,...(extra||[])])].slice(0,22);$('chips').innerHTML=`<span class="chip ${tag?'':'is-active'}" data-t="">all</span>`+all.map(t=>`<span class="chip ${tag===t?'is-active':''}" data-t="${esc(t)}">${esc(t)}</span>`).join('');
+ $('chips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{tag=c.dataset.t;chips(extra);onTab()})}
+// ---- radio ----
+async function loadRadio(){const q=$('radio-q').value.trim();$('list-radio').innerHTML='<p class="form-note">Loading stations…</p>';
+ const r=await fetch(`/api/radio/search?name=${encodeURIComponent(q)}&tag=${encodeURIComponent(tag)}&limit=40`);const d=await r.json();
+ if(r.status===402||r.status===401){BChatPass.lock($('list-radio'),d);return}if(!r.ok){$('list-radio').innerHTML=`<p class="form-error">${esc(d.error||'Radio is unavailable right now.')}</p>`;return}
+ L.radio=d.stations.map(s=>({kind:'radio',id:s.id,url:s.url,title:s.name||'Station',sub:[s.country,s.codec&&(s.codec+(s.bitrate?' '+s.bitrate+'k':'')),s.tags&&s.tags.split(',').slice(0,3).join(', ')].filter(Boolean).join(' · '),favicon:s.favicon,tags:(s.tags||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,6)}));render('radio')}
+$('radio-form').onsubmit=e=>{e.preventDefault();loadRadio()};
+$('stream-form').onsubmit=e=>{e.preventDefault();const u=$('stream-url').value.trim();if(!u.startsWith('https://')){alert('Stream URLs must start with https://');return}P.playSingle({kind:'stream',url:u,title:$('stream-name').value.trim()||u.slice(0,50),sub:'custom stream'})};
+// ---- youtube ----
+async function loadYT(){let songs=((await (await fetch('/api/library/songs'+(tag?'?tag='+encodeURIComponent(tag):''))).json()).songs||[]).filter(s=>s.kind==='youtube').map(s=>({kind:'youtube',id:s.id,videoId:s.videoId,listId:s.listId,title:s.title,sub:s.artist,tags:s.tags}));
+ L.youtube=songs;render('youtube');if(ytSearch&&tag&&!$('yt-q').value)searchYT(tag+' music')}
+async function searchYT(q){const r=await fetch('/api/youtube/search?q='+encodeURIComponent(q));const d=await r.json();if(!r.ok){alert(d.error||'Search failed');return}
+ L.youtube=d.results.map(x=>({kind:'youtube',videoId:x.videoId,title:x.title,sub:x.channel,favicon:x.thumb})).concat(L.youtube);render('youtube')}
+$('yt-form').onsubmit=async e=>{e.preventDefault();const u=$('yt-url').value.trim(),s=ytParse(u);if(!s){alert('That doesn’t look like a YouTube / YouTube Music link.');return}await ytTitle(s,u);P.playSingle(s)};
+$('yt-search-form').onsubmit=e=>{e.preventDefault();if($('yt-q').value.trim())searchYT($('yt-q').value.trim())};
+// ---- library / files / favorites / playlists ----
+async function loadLib(){const d=await (await fetch('/api/library/songs'+(tag?'?tag='+encodeURIComponent(tag):''))).json();L.library=(d.songs||[]).map(s=>({kind:s.kind,id:s.id,url:s.url,videoId:s.videoId,listId:s.listId,title:s.title,sub:[s.artist,(s.tags||[]).join(', ')].filter(Boolean).join(' · '),tags:s.tags}));render('library')}
+$('file-in').onchange=e=>{const add=[...e.target.files].map(f=>({kind:'local',url:URL.createObjectURL(f),title:f.name.replace(/\.[^.]+$/,''),sub:'on this device'}));L.files=L.files.concat(add);render('files')};
+$('files-play').onclick=()=>L.files.length&&P.setQueue(L.files,0);
+$('favs-play').onclick=()=>{L.favs=S.favs();L.favs.length&&P.setQueue(L.favs,0)};$('favs-shuf').onclick=()=>{L.favs=S.favs();if(L.favs.length){P.setShuffle(true);P.setQueue(L.favs,Math.floor(Math.random()*L.favs.length))}};
+function loadLists(){const pl=S.playlists(),names=Object.keys(pl);if(!curList||!pl[curList])curList=names[0]||'';
+ $('pl-sel').innerHTML=names.map(n=>`<span class="chip ${n===curList?'is-active':''}" data-n="${esc(n)}">${esc(n)} (${pl[n].length})</span>`).join('')||'<p class="form-note">No playlists yet — create one above.</p>'+(curList?'':'');
+ $('pl-sel').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{curList=c.dataset.n;loadLists()});
+ L.lists=curList?pl[curList]:[];render('lists');
+ if(curList){$('list-lists').insertAdjacentHTML('afterbegin',`<div style="margin:6px 0"><button class="btn btn--primary btn--small" id="pl-play">▶ Play</button> <button class="btn btn--ghost btn--small" id="pl-shuf">🔀 Shuffle</button> <button class="btn btn--danger btn--small" id="pl-del">Delete playlist</button></div>`);
+  $('pl-play').onclick=()=>L.lists.length&&P.setQueue(L.lists,0);$('pl-shuf').onclick=()=>{if(L.lists.length){P.setShuffle(true);P.setQueue(L.lists,Math.floor(Math.random()*L.lists.length))}};
+  $('pl-del').onclick=()=>{if(confirm('Delete “'+curList+'”?')){S.deletePlaylist(curList);curList='';loadLists()}}}}
+$('pl-form').onsubmit=e=>{e.preventDefault();const n=$('pl-name').value.trim();if(n&&S.createPlaylist(n)){curList=n;$('pl-name').value='';loadLists()}else alert('Name is empty, taken, or you have too many playlists.')};
+// ---- player bar ----
+$('pb-pp').onclick=()=>P.toggle();$('pb-prev').onclick=()=>P.prev();$('pb-next').onclick=()=>P.next();$('pb-shuf').onclick=()=>P.toggleShuffle();$('pb-rep').onclick=()=>P.cycleRepeat();$('pb-vol').oninput=e=>P.volume(+e.target.value);P.volume(.8);
+$('pb-fav').onclick=()=>{const s=P.state().source;if(!s)return;if(s.kind==='local'){alert('Local files can’t be saved to favorites.');return}S.toggleFav(s);upd(P.state());L.favs=S.favs();renderAll()};
+$('pb-add').onclick=()=>{const s=P.state().source;if(!s)return;if(s.kind==='local'){alert('Local files can’t be saved to playlists.');return}pickList(n=>{alert(S.addToPlaylist(n,s)?`Added to “${n}”.`:'Couldn’t add.');if(tab==='lists')loadLists()})};
+$('pb-seek').oninput=e=>{const d=P.duration();if(d)P.seek(d*e.target.value/100)};
+function upd(st){if(st.playing&&!window.__pe){window.__pe=1;window.BChatEngage&&BChatEngage.event('played_music')}$('pb-pp').textContent=st.playing?'⏸':'▶';$('pb-title').textContent=st.source?st.source.title:'Nothing playing';$('pb-shuf').classList.toggle('is-on',st.shuffle);$('pb-rep').classList.toggle('is-on',st.repeat!=='off');$('pb-rep').textContent=st.repeat==='one'?'🔂':'🔁';
+ $('pb-fav').textContent=st.source&&st.source.kind!=='local'&&S.isFav(st.source)?'❤':'🤍';renderAll()}
+P.onChange(upd);setInterval(()=>{const d=P.duration();$('pb-seek').disabled=!d;if(d){$('pb-seek').value=P.time()/d*100;$('pb-time').textContent=fmt(P.time())+' / '+fmt(d)}else $('pb-time').textContent=P.state().source?'live / unknown length':''},500);
+// ---- together + AI context ----
+const TG=BChatTogether;window.BChatAIContext=()=>{const s=P.state().source;return{kind:'music',title:s?s.title:'nothing yet',tags:s&&s.tags||[],info:s&&s.sub||'',text:s?`Now playing: ${s.title}${s.sub?' — '+s.sub:''} (${s.kind})`:'Nothing is playing yet.'}};
+P.onUser=()=>TG.broadcast(P.snapshot());P.shouldAdvance=()=>TG.isController();
+TG.mount($('together'),{page:'music',apply:st=>P.applyRemote(st,t=>{$('pb-title').textContent=t}),context:window.BChatAIContext,quick:['Tell me about this song','Suggest similar music','What genre is this?']});
+
+// ---- Audius / Jamendo / community tracks (Radio pass) ----
+const toSrc=(t,kind)=>({kind:'audio',id:kind+':'+t.id,url:t.url,title:t.title,sub:[t.artist,t.genre].filter(Boolean).join(' · '),favicon:t.artwork,tags:t.tags||(t.genre?[String(t.genre).toLowerCase()]:[])});
+async function loadAudius(){const el=$('list-audius');const r=await BChatPass.api('/api/audius/search?q='+encodeURIComponent($('au-q').value),{},el);if(r.locked)return;if(!r.ok){el.innerHTML=`<p class="form-error">${esc(r.data.error||'Audius is unavailable.')}</p>`;return}L.audius=r.data.tracks.map(t=>toSrc(t,'au'));render('audius')}
+$('au-form').onsubmit=e=>{e.preventDefault();loadAudius()};
+async function loadJamendo(){const el=$('list-jamendo');const r=await BChatPass.api('/api/jamendo/search?q='+encodeURIComponent($('jm-q').value)+'&tag='+encodeURIComponent(tag),{},el);if(r.locked)return;if(!r.ok){el.innerHTML=`<p class="form-error">${esc(r.data.error||'Jamendo is unavailable.')}</p>`;return}L.jamendo=r.data.tracks.map(t=>toSrc(t,'jm'));render('jamendo')}
+$('jm-form').onsubmit=e=>{e.preventDefault();loadJamendo()};
+async function loadCommunity(){const el=$('list-community');const r=await BChatPass.api('/api/tracks'+(tag?'?tag='+encodeURIComponent(tag):''),{},el);if(r.locked)return;L.community=(r.data.tracks||[]).map(t=>({kind:'audio',id:'ct:'+t.id,url:t.url,title:t.title,sub:t.artist+' · @'+t.owner,tags:t.tags}));render('community')}
+$('tr-form').onsubmit=async e=>{e.preventDefault();const err=$('tr-err');err.style.color='';const f=$('tr-file').files[0];if(!f)return;if(f.size>12e6){err.textContent='Under 12 MB, please.';return}if(!$('tr-attest').checked){err.textContent='Please confirm the rights.';return}
+ const fd=new FormData();fd.append('title',$('tr-title').value);fd.append('artist',$('tr-artist').value);fd.append('tags',$('tr-tags').value);fd.append('attest','1');fd.append('file',f);const r=await fetch('/api/tracks',{method:'POST',body:fd});const j=await r.json();err.style.color=r.ok?'var(--green)':'';err.textContent=r.ok?'Submitted — it will appear once approved.':(j.error||'Upload failed.');if(r.ok)e.target.reset()};
+// ---- neon visualizer (SoundStation Premium) ----
+(async()=>{const f=await BChatPass.features();if(!f.includes('visualizer'))return;P.vizOn=true;const cv=$('viz'),x=cv.getContext('2d');cv.hidden=false;const note=$('viz-note');let t=0;
+ (function frame(){requestAnimationFrame(frame);const st=P.state(),an=P.analyser&&P.analyser();x.fillStyle='rgba(5,6,10,.35)';x.fillRect(0,0,900,90);const n=48,w=900/n;let data=null;if(an){data=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(data)}t+=.08;
+  note.hidden=!st.source||!!an;note.textContent='Visualizer is in decorative mode for this stream (it can only analyse your own files and community tracks).';
+  for(let i=0;i<n;i++){let v;if(data)v=data[Math.floor(i*data.length/n)]/255;else v=st.playing?(.35+.35*Math.sin(t+i*.45)+.2*Math.sin(t*1.7+i*.2))*(.6+.4*Math.sin(t*.5)):.04;v=Math.max(.03,Math.min(1,v));const h=v*86,g=x.createLinearGradient(0,90,0,90-h);g.addColorStop(0,'#4cf3ff');g.addColorStop(1,'#ff3dbb');x.fillStyle=g;x.shadowBlur=12;x.shadowColor='#4cf3ff';x.fillRect(i*w+2,90-h,w-4,h)}x.shadowBlur=0})()})();
+fetch('/api/youtube/config').then(r=>r.json()).then(c=>{ytSearch=c.search_available;if(ytSearch)$('yt-search-form').style.display='flex'});
+fetch('/api/radio/tags').then(r=>r.json()).then(d=>chips(d.tags)).catch(()=>chips());chips();loadRadio();
+</script>{% endblock %}

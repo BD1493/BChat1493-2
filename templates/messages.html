@@ -1,0 +1,29 @@
+{% extends "_base.html" %}
+{% block title %}Messages — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Messages</h2>
+<div class="chat-layout" style="grid-template-columns:260px 1fr">
+  <aside class="glass-panel chat-sidebar"><h4>Conversation with</h4><div class="field"><input id="thread-user" placeholder="Enter a username"></div><button id="load-thread" class="btn btn--ghost btn--small">Load</button>
+    <h4 style="margin-top:18px">Invites</h4><div id="invites" class="form-note">Loading…</div></aside>
+  <section class="glass-panel chat-main">
+    <div style="padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center"><strong id="thread-title">Select a conversation</strong>
+      <div id="call-buttons" style="display:none;gap:6px"><button class="btn btn--ghost btn--small" id="voice-call">📞 Voice</button> <button class="btn btn--primary btn--small" id="video-call">🎥 Video</button></div></div>
+    <div id="mp-banner" class="glass-panel" style="margin:10px;padding:14px" hidden><p class="form-note">🔒 Messaging Privacy is on and this device hasn't unlocked it yet.</p><div class="field"><input id="mp-pw" type="password" placeholder="MP password"></div><button id="mp-unlock" class="btn btn--primary btn--small">Unlock</button><div class="form-error" id="mp-err"></div></div>
+    <div class="chat-messages" id="thread"><p class="form-note">Enter a username to load your conversation.</p></div><div class="typing-indicator" id="dm-typing"></div>
+    <form class="chat-input-row" id="dm-form"><input id="dm-text" placeholder="Type a message…" required><button class="btn btn--primary" type="submit">Send</button></form></section>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i),esc=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML};let cur=null;
+async function load(u){cur=u;$('thread-title').textContent=u;const p=await (await fetch('/api/profile/'+encodeURIComponent(u))).json();$('call-buttons').style.display=(p.is_friend||p.is_family)?'flex':'none';
+ const r=await fetch('/api/dashboard/messages/'+encodeURIComponent(u));if(!r.ok){$('thread').innerHTML=`<p class="form-error">${(await r.json()).error||'Could not load.'}</p>`;return}
+ const d=await r.json();$('mp-banner').hidden=!d.locked;$('thread').innerHTML=(d.messages||[]).map(m=>`<div class="chat-message ${m.from===window.BCHAT.username?'chat-message--self':''}"><div class="chat-message__meta">${esc(m.from)} · ${new Date(m.sent_at).toLocaleString()}</div>${m.locked?`<span style="opacity:.7">${m.text}</span>`:esc(m.text)}</div>`).join('')||'<p class="form-note">No messages yet.</p>'}
+$('load-thread').onclick=()=>{const u=$('thread-user').value.trim();if(u)load(u)};
+$('mp-unlock').onclick=async()=>{const r=await fetch('/api/dashboard/mp/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('mp-pw').value})});const d=await r.json();if(!r.ok){$('mp-err').textContent=d.error||'Incorrect.';return}$('mp-pw').value='';$('mp-err').textContent='';if(cur)load(cur)};
+$('dm-form').onsubmit=async e=>{e.preventDefault();if(!cur)return;const r=await fetch('/api/dashboard/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({recipient:cur,text:$('dm-text').value})});if(r.ok){$('dm-text').value='';load(cur)}else alert((await r.json()).error||'Could not send.')};
+$('dm-text').oninput=()=>{if(cur&&window.socket)window.socket.emit('typing',{target_user:cur})};
+function typ(){window.socket.on('dm_typing',d=>{if(d.from!==cur)return;$('dm-typing').textContent=d.from+' is typing…';clearTimeout(window._dt);window._dt=setTimeout(()=>$('dm-typing').textContent='',3000)})}window.socket?typ():document.addEventListener('bchat-socket-ready',typ);
+$('voice-call').onclick=()=>cur&&BChatCalls.startCall(cur,'voice');$('video-call').onclick=()=>cur&&BChatCalls.startCall(cur,'video');
+fetch('/api/dashboard/invites').then(r=>r.json()).then(d=>{$('invites').innerHTML=(d.invites||[]).map(i=>`<div class="card glass-panel">${i.type==='room_recreated'?esc(i.message):`Invited to <strong>${esc(i.room_name)}</strong> by ${esc(i.invited_by)}`} — <code>${i.join_code}</code></div>`).join('')||'No invites.'});
+const q=new URLSearchParams(location.search).get('with');if(q){$('thread-user').value=q;load(q)}
+</script>{% endblock %}

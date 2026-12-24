@@ -1,0 +1,16 @@
+{% extends "_base.html" %}
+{% block title %}Leaderboards — B-Chat1493{% endblock %}
+{% block content %}
+<h2>🏆 Leaderboards</h2>
+<div class="tab-bar" id="tabs"><button data-tab="rich" class="is-active">💰 Richest</button><button data-tab="games">🎮 Game high scores</button></div>
+<div class="tab-panel is-active" id="tab-rich"><section class="glass-panel admin-section"><div id="rich"></div><p class="form-note" id="myrank"></p>{% if user %}<label class="form-note"><input type="checkbox" id="hide"> Hide me from the leaderboards</label>{% endif %}</section></div>
+<div class="tab-panel" id="tab-games"><section class="glass-panel admin-section"><select id="game"></select><div id="board" style="margin-top:10px"></div></section></div>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i),esc=BChatPass.esc;document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('is-active'));$('tab-'+b.dataset.tab).classList.add('is-active')});
+const medal=r=>r===1?'🥇':r===2?'🥈':r===3?'🥉':'#'+r;
+async function rich(){const d=await (await fetch('/api/leaderboard/richest')).json();let av={};try{av=(await (await fetch('/api/avatar/batch?u='+d.leaders.map(l=>l.username).join(','))).json()).avatars||{}}catch(e){}$('rich').innerHTML='<table class="data-table"><tr><th>Rank</th><th>Player</th><th>BC Coins</th></tr>'+d.leaders.map(l=>`<tr><td>${medal(l.rank)}</td><td style="display:flex;gap:8px;align-items:center">${av[l.username]?BChatAvatar.svg(av[l.username],28):''}${esc(l.username)}</td><td>🪙 ${l.coins}</td></tr>`).join('')+'</table>';$('myrank').textContent=d.my_rank?`You're ranked #${d.my_rank}.`:''}
+async function board(){const g=$('game').value,d=await (await fetch('/api/arcade/leaderboard/'+g)).json();$('board').innerHTML=(d.leaders.length?'<table class="data-table"><tr><th>Rank</th><th>Player</th><th>Score</th></tr>'+d.leaders.map(l=>`<tr><td>${medal(l.rank)}</td><td>${esc(l.username)}</td><td>${l.score}</td></tr>`).join('')+'</table>':'<p class="form-note">No scores yet — be the first!</p>')+(d.mine!=null?`<p class="form-note">Your best: ${d.mine}</p>`:'')}
+(async()=>{const c=await (await fetch('/api/arcade/config')).json();$('game').innerHTML=Object.entries(c.games).map(([k,v])=>`<option value="${k}">${v.icon} ${esc(v.name)}</option>`).join('');$('game').onchange=board;board();rich()})();
+const h=$('hide');if(h)h.onchange=async()=>{await fetch('/api/me/leaderboard-visibility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hidden:h.checked})});rich()};
+</script>{% endblock %}

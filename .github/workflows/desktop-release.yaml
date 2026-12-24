@@ -1,0 +1,103 @@
+name: Compile, Rename, and Release Desktop Installers
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build-desktop-apps:
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: electron-app
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout Repository Code
+        uses: actions/checkout@v4
+
+      - name: Install Native Linux Dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential graphicsmagick fpm
+        shell: bash
+
+      - name: Set Up Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Application Packaging Tools
+        run: npm install
+
+      - name: Compile Native Installers
+        run: |
+          SITE_URL="${{ vars.BCHAT_SITE_URL }}"
+          if [ -z "$SITE_URL" ]; then SITE_URL="https://bchat1493.onrender.com"; fi
+          export BCHAT_URL="$SITE_URL"
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            npm run build:win
+          elif [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            npm run build:linux
+          elif [ "${{ matrix.os }}" = "macos-latest" ]; then
+            npm run build:mac
+          fi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Without this, electron-builder hunts for a macOS signing identity
+          # that doesn't exist on the CI runner and the build silently fails.
+          # This makes it produce an unsigned .dmg instead.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Rename Outputs to Match the Site's Download Links
+        shell: bash
+        run: |
+          mkdir -p renamed
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            find dist -name "*.exe" -exec cp {} renamed/bchat1493-windows-setup.exe \; -quit
+            find dist -name "*.msix" -exec cp {} renamed/bchat1493-windows.msix \; -quit
+          elif [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            find dist -name "*.deb" -exec cp {} renamed/bchat1493-linux.deb \; -quit
+          elif [ "${{ matrix.os }}" = "macos-latest" ]; then
+            find dist -name "*.dmg" -exec cp {} renamed/bchat1493-mac.dmg \; -quit
+          fi
+          ls -la renamed/
+
+      - name: Save Compiled Distribution Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-builds-${{ matrix.os }}
+          path: electron-app/renamed/*
+
+  publish-release:
+    needs: [build-desktop-apps]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Gather Generated Platform Installers
+        uses: actions/download-artifact@v4
+        with:
+          path: installers_staging
+          merge-multiple: true
+
+      - name: Publish Production Release Dashboard
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "installers_staging/*"
+          tag: "v1.0.${{ github.run_number }}"
+          name: "B-Chat1493 Client Software Release v1.0.${{ github.run_number }}"
+          body: |
+            ### B-Chat1493 Desktop Native Application Packages
+            Windows (.exe / .msix), macOS (.dmg), and Linux (.deb) — unsigned,
+            see /downloads on the site for install warnings and steps.
+          allowUpdates: true
+          token: ${{ secrets.GITHUB_TOKEN }}

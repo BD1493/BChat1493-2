@@ -1,0 +1,20 @@
+{% extends "_base.html" %}
+{% block title %}Inbox — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Inbox</h2><p class="form-note">Your address: <code>{{ user.username }}@bchat1493.onrender.com</code> (display only — mail never leaves the platform)</p>
+<div class="tab-bar" id="tabs"><button data-f="inbox" class="is-active">Inbox</button><button data-f="sent">Sent</button><button data-f="compose">Compose</button></div>
+<div class="tab-panel is-active" id="tab-inbox"><div id="inbox-list"></div></div><div class="tab-panel" id="tab-sent"><div id="sent-list"></div></div>
+<div class="tab-panel" id="tab-compose"><section class="glass-panel form-panel" style="max-width:600px"><form id="compose">
+  <div class="field"><label for="to">To (username)</label><input id="to" required></div><div class="field"><label for="subject">Subject</label><input id="subject" required></div><div class="field"><label for="body">Message</label><textarea id="body" rows="6" required></textarea></div>
+  <div class="form-error" id="err"></div><button class="btn btn--primary" type="submit">Send</button></form></section></div>
+<div id="mail-modal" class="tos-overlay" hidden><div class="tos-modal glass-panel" style="max-width:600px"><div id="mail-body"></div><div class="tos-modal__actions"><button class="btn btn--ghost" id="mail-close">Close</button></div></div></div>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i),esc=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML};
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('is-active'));$('tab-'+b.dataset.f).classList.add('is-active');if(b.dataset.f!=='compose')load(b.dataset.f)});
+async function load(f){const d=await (await fetch('/api/inbox?folder='+f)).json();$(f+'-list').innerHTML=(d.mail||[]).map(m=>`<div class="glass-panel card" style="cursor:pointer;margin-bottom:10px;${!m.read&&f==='inbox'?'border-color:var(--cyan)':''}" onclick="open_('${m.id}','${f}')"><strong>${esc(f==='inbox'?m.from:m.to)}</strong> — ${esc(m.subject)}<p class="form-note">${new Date(m.created_at).toLocaleString()}</p></div>`).join('')||'<p class="form-note">Nothing here yet.</p>'}
+async function open_(id,f){const d=await (await fetch('/api/inbox?folder='+f)).json(),m=d.mail.find(x=>x.id===id);if(!m)return;if(f==='inbox'&&!m.read)await fetch(`/api/inbox/${id}/read`,{method:'POST'});
+ $('mail-body').innerHTML=`<h3>${esc(m.subject)}</h3><p class="form-note">${f==='inbox'?'From':'To'}: ${esc(f==='inbox'?m.from:m.to)} · ${new Date(m.created_at).toLocaleString()}</p><p>${esc(m.body).replace(/\n/g,'<br>')}</p><button class="btn btn--danger btn--small" onclick="del('${id}','${f}')">Delete</button>`;$('mail-modal').hidden=false;load(f)}
+async function del(id,f){await fetch('/api/inbox/'+id,{method:'DELETE'});$('mail-modal').hidden=true;load(f)}$('mail-close').onclick=()=>$('mail-modal').hidden=true;
+$('compose').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/inbox',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:$('to').value.trim(),subject:$('subject').value.trim(),body:$('body').value.trim()})});const d=await r.json();if(r.ok){$('compose').reset();alert('Sent.')}else $('err').textContent=d.error||'Could not send.'};load('inbox');
+</script>{% endblock %}

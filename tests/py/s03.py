@@ -1,0 +1,32 @@
+import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","harness.py")).read())
+old=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=3)).isoformat()
+send=lambda cl,to,amt,note="": cl.post('/api/economy/transfer',json={"to":to,"amount":amt,"note":note})
+boss.post('/api/admin/give-coins',json={"username":"alice","amount":2000}); boss.post('/api/admin/give-coins',json={"username":"teen","amount":100})
+r=send(al,"bob",10); ok("brand-new account can't gift yet (24h rule)",r.status_code==403 and '24 hours' in r.get_json()['error'])
+for u in ('alice','bob','teen','boss'): users[u]['created_at']=old
+bal=lambda u:users[u]['bc_coins']
+r=send(al,"bob",50,"  happy   birthday 🎂  "); ok("gift works; balances move exactly",r.status_code==200 and bal('alice')==1950 and bal('bob')==50 and r.get_json()['new_balance']==1950)
+ok("note is tidied; history shows for both people",al.get('/api/economy/transfers').get_json()['transfers'][0]['note']=="happy birthday 🎂" and bo.get('/api/economy/transfers').get_json()['transfers'][0]['from']=="alice")
+ok("ledger has entries on both accounts",any(e['username']=='bob' and e['amount']==50 and 'Gift from alice' in e['reason'] for e in app.db.data['coin_ledger']) and any(e['username']=='alice' and e['amount']==-50 for e in app.db.data['coin_ledger']))
+for label,cl,to,amt,code in [("to yourself",al,"alice",5,404),("unknown user",al,"nobody",5,404),("zero",al,"bob",0,400),("negative",al,"bob",-5,400),("over per-gift max",al,"bob",501,400),("not a number",al,"bob","abc",400),("more than balance",bo,"alice",9999,400),("adult -> minor (different tier)",al,"teen",5,403),("minor -> adult",te,"alice",5,403),("guest recipient",al,"guest1",5,403),("guest sender",gu,"alice",5,403)]:
+    r=send(cl,to,amt); ok(f"rejects: {label}",r.status_code==code)
+ok("rejected attempts moved no coins",bal('alice')==1950 and bal('bob')==50 and bal('teen')==100)
+code=boss.post('/api/family/generate-code').get_json()['code']; te.post('/api/family/redeem-code',json={"code":code}); boss.post('/api/admin/give-coins',json={"username":"boss","amount":300})
+ok("family-linked parent can gift their teen",send(boss,"teen",25).status_code==200 and bal('teen')==125)
+al.post('/api/block',json={"username":"bob"}); ok("blocked pair can't gift (either direction)",send(al,"bob",5).status_code==403 and send(bo,"alice",5).status_code==403); al.delete('/api/block/bob')
+boss.post('/api/admin/ban-account',json={"username":"bob","reason":"t"}); ok("banned recipient rejected",send(al,"bob",5).status_code==403); boss.post('/api/admin/unban-account',json={"username":"bob"})
+[t.__setitem__('created_at',(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=2)).isoformat()) for t in app.db.data['coin_transfers']]; boss.put('/api/admin/economy-settings',json={"daily_cap":100}); ok("daily cap enforced",send(al,"bob",40).status_code==200 and send(al,"bob",40).status_code==200 and send(al,"bob",40).status_code==429)
+boss.put('/api/admin/economy-settings',json={"daily_cap":100000,"fee_percent":10}); b0,a0=bal('bob'),bal('alice'); r=send(al,"bob",100); ok("fee: sender pays amount+fee, recipient gets the amount",r.status_code==200 and r.get_json()['fee']==10 and bal('alice')==a0-110 and bal('bob')==b0+100)
+tid=al.get('/api/economy/transfers').get_json()['transfers'][0]['id']; a1,b1=bal('alice'),bal('bob')
+ok("only admins can reverse",al.post(f'/api/admin/transfers/{tid}/reverse').status_code==403)
+ok("admin reverse refunds sender (incl. fee) and takes from recipient",boss.post(f'/api/admin/transfers/{tid}/reverse').status_code==200 and bal('alice')==a1+110 and bal('bob')==b1-100)
+ok("can't reverse twice",boss.post(f'/api/admin/transfers/{tid}/reverse').status_code==404)
+boss.put('/api/admin/economy-settings',json={"fee_percent":0}); send(al,"bob",30); tid2=al.get('/api/economy/transfers').get_json()['transfers'][0]['id']; users['bob']['bc_coins']=0
+ok("can't reverse if the recipient already spent the coins",boss.post(f'/api/admin/transfers/{tid2}/reverse').status_code==400)
+boss.put('/api/admin/economy-settings',json={"max_per_transfer":99999999,"fee_percent":999}); s=boss.get('/api/admin/economy-settings').get_json()['settings']; ok("admin settings are clamped to sane ranges",s['max_per_transfer']==100000 and s['fee_percent']==50); boss.put('/api/admin/economy-settings',json={"max_per_transfer":500,"fee_percent":0})
+boss.put('/api/admin/economy-settings',json={"enabled":False}); ok("master switch off -> 403",send(al,"bob",5).status_code==403); boss.put('/api/admin/economy-settings',json={"enabled":True})
+app.db.data['feature_flags']['coin_gifts']=False; ok("feature flag off -> 403",send(al,"bob",5).status_code==403); app.db.data['feature_flags']['coin_gifts']=True
+ok("books balance: each ledger sums to its balance",all(sum(e['amount'] for e in app.db.data['coin_ledger'] if e['username']==u)==users[u]['bc_coins'] for u in ('alice','teen','boss')))
+ok("settings/history need login",anon.get('/api/economy/transfer-settings').status_code==401 and anon.post('/api/economy/transfer',json={}).status_code==401)
+sb=app.socketio.test_client(app.app,flask_test_client=bo); sb.get_received(); users['alice']['bc_coins']+=100; send(al,"bob",5,"yo")
+ev=[e for e in sb.get_received() if e['name']=='coin_gift']; ok("recipient gets a live 🎁 notification",bool(ev) and ev[0]['args'][0]=={"from":"alice","amount":5,"note":"yo"})

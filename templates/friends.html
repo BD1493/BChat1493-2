@@ -1,0 +1,31 @@
+{% extends "_base.html" %}
+{% block title %}Friends — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Friends</h2>
+<div class="tab-bar" id="tabs"><button data-tab="list" class="is-active">My Friends</button><button data-tab="requests">Requests</button><button data-tab="find">Find People</button></div>
+<div class="tab-panel is-active" id="tab-list"><section class="glass-panel admin-section"><h3>Your Friends</h3><div id="friends" class="card-grid">Loading…</div></section></div>
+<div class="tab-panel" id="tab-requests"><section class="glass-panel admin-section"><h3>Incoming</h3><div id="incoming" class="form-note"></div></section><section class="glass-panel admin-section"><h3>Sent</h3><div id="outgoing" class="form-note"></div></section></div>
+<div class="tab-panel" id="tab-find"><section class="glass-panel admin-section"><h3>Search Users</h3><div class="field"><input id="search" placeholder="Search by username…"></div><div id="results"></div></section></div>
+<div id="profile-modal" class="tos-overlay" hidden><div class="tos-modal glass-panel" style="max-width:520px"><div id="profile-body"></div><div class="tos-modal__actions"><button class="btn btn--ghost" id="profile-close">Close</button></div></div></div>
+{% endblock %}
+{% block extra_scripts %}<script>
+const $=i=>document.getElementById(i),esc=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML},H={'Content-Type':'application/json'};
+const J=(u,m,b)=>fetch(u,{method:m||'GET',headers:H,body:b?JSON.stringify(b):undefined}).then(async r=>({ok:r.ok,d:await r.json().catch(()=>({}))}));
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('is-active'));$('tab-'+b.dataset.tab).classList.add('is-active')});
+async function friends(){const {d}=await J('/api/friends');$('friends').innerHTML=(d.friends||[]).sort((a,b)=>b.online-a.online).map(f=>`<div class="glass-panel card"><span class="presence-dot presence-dot--${f.online?'active':'offline'}"></span><strong>${esc(f.username)}</strong><br>
+ <button class="btn btn--ghost btn--small" onclick="prof('${f.username}')">Profile</button> <a class="btn btn--primary btn--small" href="/messages?with=${f.username}">Message</a> <button class="btn btn--ghost btn--small" onclick="BChatCalls.startCall('${f.username}','video')">📞 Call</button> <button class="btn btn--ghost btn--small" onclick="gift('${f.username}')">🎁 Gift</button></div>`).join('')||'<p class="form-note">No friends yet — try Find People.</p>'}
+async function reqs(){const {d}=await J('/api/friends/requests');$('incoming').innerHTML=(d.incoming||[]).map(r=>`<div class="card glass-panel">${esc(r.from)} wants to be friends <button class="btn btn--primary btn--small" onclick="resp('${r.id}','accept')">Accept</button> <button class="btn btn--ghost btn--small" onclick="resp('${r.id}','decline')">Decline</button></div>`).join('')||'None.';$('outgoing').innerHTML=(d.outgoing||[]).map(r=>`<div>${esc(r.to)} — pending</div>`).join('')||'None.'}
+async function resp(id,decision){await J(`/api/friends/request/${id}/respond`,'POST',{decision});reqs();friends()}
+let t;$('search').oninput=e=>{clearTimeout(t);const q=e.target.value.trim();t=setTimeout(async()=>{if(q.length<2){$('results').innerHTML='';return}const d=await (await fetch('/api/users/search?q='+encodeURIComponent(q))).json();
+ $('results').innerHTML=d.results.map(u=>`<div class="member-row"><span>${esc(u.username)} <span class="tag">${u.role}</span></span><span><button class="btn btn--ghost btn--small" onclick="prof('${u.username}')">Profile</button> <button class="btn btn--primary btn--small" onclick="addF('${u.username}')">Add Friend</button></span></div>`).join('')||'<p class="form-note">No users found.</p>'},250)};
+async function addF(u){const {ok,d}=await J('/api/friends/request','POST',{username:u});alert(ok?'Request sent.':d.error||'Could not send request.')}
+async function prof(u){const {ok,d:p}=await J('/api/profile/'+encodeURIComponent(u));if(!ok){alert(p.error||'Not found');return}
+ $('profile-body').innerHTML=`<h3><span class="presence-dot presence-dot--${p.online?'active':'offline'}"></span>${esc(p.username)} <span class="tag">${p.role}</span> ${p.is_friend?'<span class="tag tag--ok">friend</span>':''} ${p.is_family?'<span class="tag tag--gold">family</span>':''}</h3><p>${esc(p.bio||'')||'<span class="form-note">No bio.</span>'}</p>
+ ${p.allow_profile_comments?`<h4>Comments</h4>${(p.profile_comments||[]).map(c=>`<div class="form-note"><strong>${esc(c.author)}</strong>: ${esc(c.text)}</div>`).join('')||'<span class="form-note">No comments yet.</span>'}<div class="field" style="margin-top:8px"><input id="pc" placeholder="Leave a comment"></div><button class="btn btn--ghost btn--small" onclick="comment('${p.username}')">Post</button>`:'<p class="form-note">Comments are turned off.</p>'}
+ <div style="margin-top:10px">${p.is_friend?`<button class="btn btn--danger btn--small" onclick="unf('${p.username}')">Unfriend</button>`:`<button class="btn btn--primary btn--small" onclick="addF('${p.username}')">Add Friend</button>`} <button class="btn btn--ghost btn--small" onclick="blk('${p.username}')">Block</button></div>`;$('profile-modal').hidden=false}
+async function comment(u){const x=$('pc').value.trim();if(!x)return;await J('/api/dashboard/profile-comment','POST',{target_username:u,text:x});prof(u)}
+async function unf(u){await J('/api/friends/'+u,'DELETE');$('profile-modal').hidden=true;friends()}
+async function blk(u){if(!confirm('Block '+u+'?'))return;await J('/api/block','POST',{username:u});$('profile-modal').hidden=true;friends()}
+async function gift(u){const a=prompt('How many BC Coins do you want to send to '+u+'?');if(!a)return;const n=prompt('Add a note (optional):')||'';const {ok,d}=await J('/api/economy/transfer','POST',{to:u,amount:parseInt(a),note:n});alert(ok?`Sent! You have ${d.new_balance} coins left.`:(d.error||'Could not send.'))}
+$('profile-close').onclick=()=>$('profile-modal').hidden=true;const v=new URLSearchParams(location.search).get('view');if(v)prof(v);friends();reqs();
+</script>{% endblock %}

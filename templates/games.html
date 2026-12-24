@@ -1,0 +1,311 @@
+{% extends "_base.html" %}
+{% block title %}Games — B-Chat1493{% endblock %}
+{% block content %}
+<h2>Games</h2>
+<p class="form-note">Tic-Tac-Toe and Connect Four play online with a room code (share it with a friend). Also: Snake, Checkers, Snakes &amp; Ladders, 2048, Minesweeper, Memory, Hangman, Word Guess, Pong, Tetris — and premium ⭐ Road Rush, Duel and Video Poker (fake chips) with a Game Pass.</p>
+
+<div class="tab-bar" id="game-tabs">
+  <button data-game="tictactoe" class="is-active">Tic-Tac-Toe</button>
+  <button data-game="snake">Snake</button>
+  <button data-game="checkers">Checkers</button>
+  <button data-game="snakesladders">Snakes &amp; Ladders</button>
+  <button data-game="community">🕹️ Community</button>
+  <button data-game="comingsoon">Chess / Ludo / Racing</button>
+</div>
+<div class="form-note" style="margin-bottom:10px;">Online playing this game right now: <strong id="game-online-count">0</strong></div>
+
+<div class="card-grid" style="grid-template-columns: 2fr 1fr;">
+  <div class="glass-panel" style="padding:20px;">
+
+    <div id="game-tictactoe" class="game-panel">
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button class="btn btn--ghost btn--small" id="ttt-mode-local">Local 2-Player</button>
+        <button class="btn btn--ghost btn--small" id="ttt-mode-ai">Vs. AI</button>
+        <button class="btn btn--ghost btn--small" id="ttt-mode-online">Online (room code)</button>
+      </div>
+      <div id="ttt-online" hidden></div>
+      <div id="ttt-board" class="board-grid-3"></div>
+      <p class="form-note" id="ttt-status" style="text-align:center;">X's turn</p>
+      <div style="text-align:center;"><button class="btn btn--ghost btn--small" id="ttt-reset">Reset</button></div>
+    </div>
+
+    <div id="game-snake" class="game-panel" hidden>
+      <canvas id="snake-canvas" width="360" height="360" style="background:#000;border-radius:8px;display:block;margin:0 auto;"></canvas>
+      <p class="form-note" id="snake-status" style="text-align:center;">Use arrow keys — score: <span id="snake-score">0</span></p>
+      <div style="text-align:center;"><button class="btn btn--ghost btn--small" id="snake-reset">Reset</button></div>
+    </div>
+
+    <div id="game-checkers" class="game-panel" hidden>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button class="btn btn--ghost btn--small" id="chk-mode-local">Local 2-Player</button>
+        <button class="btn btn--ghost btn--small" id="chk-mode-ai">Vs. AI</button>
+      </div>
+      <div id="checkers-board" class="checkers-board"></div>
+      <p class="form-note" id="checkers-status" style="text-align:center;">Red's turn</p>
+      <div style="text-align:center;"><button class="btn btn--ghost btn--small" id="checkers-reset">Reset</button></div>
+    </div>
+
+    <div id="game-snakesladders" class="game-panel" hidden>
+      <div id="snl-board" class="snl-board"></div>
+      <p class="form-note" id="snl-status" style="text-align:center;">Player 1's turn</p>
+      <div style="text-align:center;"><button class="btn btn--primary btn--small" id="snl-roll">Roll Dice</button> <button class="btn btn--ghost btn--small" id="snl-reset">Reset</button></div>
+    </div>
+
+    <div id="game-community" class="game-panel" hidden><p class="form-note">Games from the community and the admin. Every game is reviewed first and runs in a locked-down sandbox (no access to your account).</p><div id="cg-list"></div>
+      <details class="collapsible"><summary>📤 Submit your own game</summary><div class="collapsible-body"><form id="cg-form"><div class="field"><input id="cg-name" placeholder="Game name" maxlength="80" required></div><div class="field"><input id="cg-desc" placeholder="Short description" maxlength="200"></div><div class="field"><input type="file" id="cg-file" accept=".html,.htm,text/html" required><span class="form-note">One self-contained .html file under 300 KB (inline your CSS/JS). It can't load other sites or talk to B-Chat1493.</span></div><label><input type="checkbox" id="cg-att"> I made this game or have the right to share it.</label><div class="form-error" id="cg-err"></div><button class="btn btn--primary btn--small">Submit for review</button></form><h4>My submissions</h4><div id="cg-mine" class="form-note"></div></div></details><iframe id="cg-frame" sandbox="allow-scripts allow-pointer-lock" style="width:100%;height:520px;border:0;border-radius:10px;background:#000;margin-top:10px" hidden></iframe></div>
+    <div id="game-comingsoon" class="game-panel" hidden style="text-align:center;padding:40px;">
+      <h3>Coming Soon</h3>
+      <p class="form-note">Chess (full rules), Ludo, and a racing game need more dedicated build time to ship properly rather than half-working — they're next up.</p>
+    </div>
+  </div>
+
+  <div class="glass-panel" style="padding:20px;">
+    <h4>Quick Chat</h4>
+    <div id="quick-chat-log" class="chat-messages" style="height:200px;overflow-y:auto;margin-bottom:10px;"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      <button class="btn btn--ghost btn--small quick-chat-btn" data-text="gg!">gg! 🎮</button>
+      <button class="btn btn--ghost btn--small quick-chat-btn" data-text="nice move">nice move 👍</button>
+      <button class="btn btn--ghost btn--small quick-chat-btn" data-text="rematch?">rematch? 🔁</button>
+      <button class="btn btn--ghost btn--small quick-chat-btn" data-text="brb">brb ⏱️</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/gamelogic.js') }}"></script>
+<script src="{{ url_for('static', filename='js/games2.js') }}"></script>
+<script src="{{ url_for('static', filename='js/gamelogic2.js') }}"></script>
+<script src="{{ url_for('static', filename='js/games3.js') }}"></script>
+<script src="{{ url_for('static', filename='js/games4.js') }}"></script>
+<script>
+let socket = window.socket;
+let currentGameId = 'tictactoe';
+document.addEventListener('bchat-socket-ready', () => { socket = window.socket; enterGame(currentGameId); });
+document.querySelectorAll('#game-tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#game-tabs button').forEach(b => b.classList.remove('is-active'));
+    btn.classList.add('is-active');
+    document.querySelectorAll('.game-panel').forEach(p => p.hidden = true);
+    document.getElementById('game-' + btn.dataset.game).hidden = false;
+    enterGame(btn.dataset.game);
+  });
+});
+function enterGame(gameId) {
+  currentGameId = gameId;
+  if (socket) {
+    socket.emit('game_enter', { game_id: gameId });
+    socket.once('game_online_count', (d) => { if (d.game_id === gameId) document.getElementById('game-online-count').textContent = d.count; });
+  }
+}
+enterGame('tictactoe');
+
+document.querySelectorAll('.quick-chat-btn').forEach(btn => btn.addEventListener('click', () => {
+  const log = document.getElementById('quick-chat-log');
+  log.insertAdjacentHTML('beforeend', `<div class="chat-message chat-message--self">${btn.dataset.text}</div>`);
+  log.scrollTop = log.scrollHeight;
+}));
+
+/* ---- Tic-Tac-Toe ---- */
+(function () {
+  const boardEl = document.getElementById('ttt-board');
+  const statusEl = document.getElementById('ttt-status');
+  let board, turn, mode = 'local', myMark = null, online = null;
+  function render() {
+    boardEl.innerHTML = '';
+    board.forEach((cell, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn--ghost'; btn.style.height = '80px'; btn.style.fontSize = '1.5rem';
+      btn.textContent = cell || '';
+      btn.disabled = !!cell || checkWinner();
+      btn.addEventListener('click', () => play(i));
+      boardEl.appendChild(btn);
+    });
+  }
+  function play(i, remote) {
+    if (board[i] || checkWinner()) return;
+    if (mode === 'online' && !remote && (!myMark || turn !== myMark)) return;
+    board[i] = turn;
+    if (mode === 'online' && !remote && online) online.send({ index: i });
+    turn = turn === 'X' ? 'O' : 'X';
+    update();
+    if (mode === 'ai' && !checkWinner() && turn === 'O') setTimeout(aiMove, 300);
+  }
+  function aiMove() {
+    const empties = board.map((c, i) => c ? null : i).filter(i => i !== null);
+    if (!empties.length) return;
+    play(empties[Math.floor(Math.random() * empties.length)]);
+  }
+  function checkWinner() {
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    for (const [a,b,c] of lines) if (board[a] && board[a]===board[b] && board[a]===board[c]) return board[a];
+    return board.every(Boolean) ? 'draw' : null;
+  }
+  function update() { const w = checkWinner(); statusEl.textContent = w === 'draw' ? "It's a draw!" : w ? `${w} wins!` : `${turn}'s turn`; render(); }
+  function reset() { board = Array(9).fill(null); turn = 'X'; update(); }
+  document.getElementById('ttt-reset').addEventListener('click', reset);
+  document.getElementById('ttt-mode-local').addEventListener('click', () => { mode = 'local'; if (online) { online.leave(); online = null; } document.getElementById('ttt-online').hidden = true; myMark = null; reset(); });
+  document.getElementById('ttt-mode-ai').addEventListener('click', () => { mode = 'ai'; if (online) { online.leave(); online = null; } document.getElementById('ttt-online').hidden = true; myMark = null; reset(); });
+  document.getElementById('ttt-mode-online').addEventListener('click', () => {
+    mode = 'online'; myMark = null; if (online) online.leave();
+    online = BChatOnline.mount(document.getElementById('ttt-online'), 'tictactoe', {
+      onStart: (role) => { myMark = role === 0 ? 'X' : 'O'; reset(); },
+      onMove: (m) => play(m.index, true),
+      onLeft: () => { statusEl.textContent = 'Opponent left the room.'; myMark = null; }
+    });
+    reset();
+  });
+  reset();
+})();
+
+/* ---- Snake ---- */
+(function () {
+  const canvas = document.getElementById('snake-canvas');
+  const ctx = canvas.getContext('2d');
+  const grid = 20, cells = canvas.width / grid;
+  let snake, dir, food, score, timer;
+  function place() { return { x: Math.floor(Math.random()*cells), y: Math.floor(Math.random()*cells) }; }
+  function reset() {
+    snake = [{x:9,y:9}]; dir = {x:1,y:0}; food = place(); score = 0;
+    document.getElementById('snake-score').textContent = score;
+    clearInterval(timer); timer = setInterval(tick, 120);
+  }
+  function tick() {
+    const head = { x: (snake[0].x + dir.x + cells) % cells, y: (snake[0].y + dir.y + cells) % cells };
+    if (snake.some(s => s.x === head.x && s.y === head.y)) { reset(); return; }
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) { score++; document.getElementById('snake-score').textContent = score; food = place(); }
+    else snake.pop();
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#4cf3ff'; snake.forEach(s => ctx.fillRect(s.x*grid, s.y*grid, grid-2, grid-2));
+    ctx.fillStyle = '#ff3dbb'; ctx.fillRect(food.x*grid, food.y*grid, grid-2, grid-2);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (document.getElementById('game-snake').hidden) return;
+    const map = { ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1}, ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0} };
+    if (map[e.key]) dir = map[e.key];
+  });
+  document.getElementById('snake-reset').addEventListener('click', reset);
+  reset();
+})();
+
+/* ---- Checkers (simplified: no forced captures, kings on reaching far row) ---- */
+(function () {
+  const boardEl = document.getElementById('checkers-board');
+  const statusEl = document.getElementById('checkers-status');
+  let board, turn, selected, mode = 'local';
+  function initBoard() {
+    board = Array.from({length:8}, () => Array(8).fill(null));
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) if ((r+c)%2===1) board[r][c] = { color: 'black', king:false };
+    for (let r = 5; r < 8; r++) for (let c = 0; c < 8; c++) if ((r+c)%2===1) board[r][c] = { color: 'red', king:false };
+    turn = 'red'; selected = null;
+  }
+  function render() {
+    boardEl.innerHTML = '';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'checkers-cell';
+      cell.style.background = (r+c)%2===0 ? '#1a2338' : '#0a0e1a';
+      const piece = board[r][c];
+      if (piece) {
+        const p = document.createElement('div');
+        p.className = 'checkers-piece';
+        p.style.background = piece.color === 'red' ? '#ff4d6d' : '#333';
+        p.style.border = piece.king ? '2px solid gold' : '2px solid #555';
+        cell.appendChild(p);
+      }
+      if (selected && selected[0]===r && selected[1]===c) cell.style.outline = '2px solid var(--cyan)';
+      cell.addEventListener('click', () => cellClick(r,c));
+      boardEl.appendChild(cell);
+    }
+    statusEl.textContent = `${turn === 'red' ? 'Red' : 'Black'}'s turn`;
+  }
+  function cellClick(r,c) {
+    const piece = board[r][c];
+    if (piece && piece.color === turn) { selected = [r,c]; render(); return; }
+    if (selected) { tryMove(selected[0], selected[1], r, c); }
+  }
+  function tryMove(fr, fc, tr, tc) {
+    const piece = board[fr][fc];
+    if (!piece || board[tr][tc]) return;
+    const dr = tr - fr, dc = tc - fc;
+    const dir = piece.color === 'red' ? -1 : 1;
+    if (!piece.king && Math.abs(dc) === 1 && dr === dir) { movePiece(fr,fc,tr,tc); return; }
+    if (Math.abs(dc) === 2 && (piece.king || dr === dir*2)) {
+      const mr = fr + dr/2, mc = fc + dc/2;
+      const mid = board[mr][mc];
+      if (mid && mid.color !== piece.color) { board[mr][mc] = null; movePiece(fr,fc,tr,tc); return; }
+    }
+    if (piece.king && Math.abs(dr) === Math.abs(dc)) { movePiece(fr,fc,tr,tc); }
+  }
+  function movePiece(fr,fc,tr,tc) {
+    board[tr][tc] = board[fr][fc]; board[fr][fc] = null;
+    if (tr === 0 || tr === 7) board[tr][tc].king = true;
+    selected = null; turn = turn === 'red' ? 'black' : 'red';
+    render();
+    if (mode === 'ai' && turn === 'black') setTimeout(aiMove, 400);
+  }
+  function aiMove() {
+    const moves = [];
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) if (board[r][c] && board[r][c].color==='black')
+      for (const [dr,dc] of [[1,1],[1,-1],[2,2],[2,-2],[-1,1],[-1,-1]])
+        if (r+dr>=0 && r+dr<8 && c+dc>=0 && c+dc<8 && !board[r+dr][c+dc]) moves.push([r,c,r+dr,c+dc]);
+    if (moves.length) { const m = moves[Math.floor(Math.random()*moves.length)]; tryMove(...m); }
+  }
+  document.getElementById('checkers-reset').addEventListener('click', () => { initBoard(); render(); });
+  document.getElementById('chk-mode-local').addEventListener('click', () => { mode='local'; initBoard(); render(); });
+  document.getElementById('chk-mode-ai').addEventListener('click', () => { mode='ai'; initBoard(); render(); });
+  initBoard(); render();
+})();
+
+/* ---- Snakes & Ladders ---- */
+(function () {
+  const SNAKES = {17:4, 62:19, 64:60, 87:24, 93:73, 95:75, 98:79};
+  const LADDERS = {2:38, 9:31, 20:41, 28:84, 40:59, 51:67, 71:91};
+  const boardEl = document.getElementById('snl-board');
+  const statusEl = document.getElementById('snl-status');
+  let positions, turn;
+  function reset() { positions = [0, 0]; turn = 0; render(); }
+  function render() {
+    boardEl.innerHTML = '';
+    for (let row = 9; row >= 0; row--) {
+      const cells = [];
+      for (let col = 0; col < 10; col++) {
+        const num = row % 2 === 0 ? row*10 + col + 1 : row*10 + (10-col);
+        cells.push(num);
+      }
+      cells.forEach(num => {
+        const div = document.createElement('div');
+        div.className = 'snl-cell';
+        div.textContent = num;
+        if (positions[0] === num) div.style.background = 'rgba(255,77,109,0.5)';
+        if (positions[1] === num) div.style.boxShadow = 'inset 0 0 0 3px #4cf3ff';
+        if (SNAKES[num]) div.style.color = '#ff4d6d';
+        if (LADDERS[num]) div.style.color = '#4dffa0';
+        boardEl.appendChild(div);
+      });
+    }
+    statusEl.textContent = `Player ${turn+1}'s turn`;
+  }
+  document.getElementById('snl-roll').addEventListener('click', () => {
+    const roll = 1 + Math.floor(Math.random()*6);
+    let pos = positions[turn] + roll;
+    if (pos > 100) pos = positions[turn];
+    if (SNAKES[pos]) pos = SNAKES[pos];
+    if (LADDERS[pos]) pos = LADDERS[pos];
+    positions[turn] = pos;
+    if (pos === 100) { statusEl.textContent = `Player ${turn+1} wins!`; render(); return; }
+    turn = turn === 0 ? 1 : 0;
+    render();
+  });
+  document.getElementById('snl-reset').addEventListener('click', reset);
+  reset();
+})();
+
+async function loadCommunity(){myGames();const d=await (await fetch('/api/custom-games')).json();document.getElementById('cg-list').innerHTML=(d.games||[]).map(g=>`<div class="member-row"><span><strong>${g.name}</strong> ${g.premium?'<span class="tag tag--gold">premium</span>':''}<br><span class="form-note">${g.description||''}${g.by?' · by @'+g.by:''}</span></span><button class="btn btn--primary btn--small" onclick="playCommunity('${g.id}')">Play</button></div>`).join('')||'<p class="form-note">No community games yet — the admin can upload some.</p>'}
+async function myGames(){if(!window.BCHAT||!BCHAT.loggedIn)return;const d=await (await fetch('/api/custom-games/mine')).json();document.getElementById('cg-mine').innerHTML=(d.games||[]).map(g=>`<div>${g.name} <span class="tag">${g.status}</span> ${g.status!=='rejected'?`<button class="link-button" onclick="playCommunity('${g.id}')">test</button>`:''}</div>`).join('')||'Nothing yet.'}
+document.getElementById('cg-form').onsubmit=e=>{e.preventDefault();const f=document.getElementById('cg-file').files[0],err=document.getElementById('cg-err');err.style.color='';if(!f)return;if(f.size>300000){err.textContent='Too big — keep it under 300 KB.';return}if(!document.getElementById('cg-att').checked){err.textContent='Please confirm you made it or may share it.';return}
+ const r=new FileReader();r.onload=async()=>{const x=await fetch('/api/custom-games/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('cg-name').value,description:document.getElementById('cg-desc').value,html:r.result,attest:true})});const j=await x.json();err.style.color=x.ok?'var(--green)':'';err.textContent=x.ok?'Submitted — it will appear once approved.':(j.error||'Could not submit (log in first).');if(x.ok){e.target.reset();myGames()}};r.readAsText(f)};
+function playCommunity(id){const f=document.getElementById('cg-frame');f.hidden=false;f.src='/games/custom/'+id;f.scrollIntoView({behavior:'smooth'})}
+document.querySelector('#game-tabs button[data-game="community"]').addEventListener('click',loadCommunity);
+</script>
+{% endblock %}
